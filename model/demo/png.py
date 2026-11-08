@@ -1,3 +1,5 @@
+# Bing-Dong Liu (bingdong)
+
 # loading/writing images
 
 from PIL import Image
