@@ -68,5 +68,5 @@ Once per tile reads:
   - 576 words / tile (typical case)
 - seedID -> (X, Y, RGB), by JFA tile prefetch
   - 2 entries / word
-  - 120 words / tile (average case), 180 words / tile (average worst case)
+  - 240 words / tile (average case), 360 words / tile (average worst case)
   - may end up having some random access misses if cache is not large enough, otherwise visual artifacts should be small enough
