@@ -1,5 +1,5 @@
-from algo import run_algo
-from png import load_image, write_image
+from model.demo.algo import run_algo
+from model.demo.png import load_image, write_image
 
 src_pixels = load_image('data/source.png')
 
