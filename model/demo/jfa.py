@@ -17,6 +17,7 @@ PASS_STEPS = (4, 2, 1)
 
 @njit(cache=True)
 def tile_step(tile_in: np.ndarray, tile_origin: tuple, seed_loc: dict, step_size: int):
+    seeds_seen = set()
     height, width = tile_in.shape
     tile_out = np.full((height - 2 * step_size, width - 2 * step_size), -1, dtype=np.int32)
 
@@ -32,6 +33,7 @@ def tile_step(tile_in: np.ndarray, tile_origin: tuple, seed_loc: dict, step_size
             for dr in (-step_size, 0, step_size):
                 for dc in (-step_size, 0, step_size):
                     cand_seed = tile_in[r + dr, c + dc]
+                    seeds_seen.add(cand_seed)
 
                     dy = r + tile_origin[0] - seed_loc[cand_seed, 0]
                     dx = c + tile_origin[1] - seed_loc[cand_seed, 1]
@@ -43,13 +45,14 @@ def tile_step(tile_in: np.ndarray, tile_origin: tuple, seed_loc: dict, step_size
 
             tile_out[(r - step_size, c - step_size)] = best_seed
 
-    return tile_out
+    return (tile_out, len(seeds_seen))
 
 def frame_JFA(frame_in: np.ndarray, seed_loc: dict):
     """
     Divides frame into tiles, runs all JFA passes on each tile, reconstructs frame
     """
     frame_out = np.zeros((VRES, HRES), dtype=np.int32)
+    seed_count_tiles = []
     for tile_y in range(0, VRES, TILE_SIZE):
         for tile_x in range(0, HRES, TILE_SIZE):
             tile = np.full((TILE_SIZE + 2*MARGIN_SIZE, TILE_SIZE + 2*MARGIN_SIZE), -1, dtype=np.int32)
@@ -68,16 +71,19 @@ def frame_JFA(frame_in: np.ndarray, seed_loc: dict):
 
             origin = (tile_y - MARGIN_SIZE, tile_x - MARGIN_SIZE)
             temp_tile = tile
+            seed_count_tile = 0
             for step_size in PASS_STEPS:
-                temp_tile = tile_step(temp_tile, origin, seed_loc, step_size)
+                temp_tile, seed_count_step = tile_step(temp_tile, origin, seed_loc, step_size)
+                seed_count_tile = max(seed_count_tile, seed_count_step)
                 origin = (origin[0] + step_size, origin[1] + step_size)
 
             write_y_h = min(VRES, tile_y + TILE_SIZE)
             write_x_h = min(HRES, tile_x + TILE_SIZE)
 
             frame_out[tile_y:write_y_h, tile_x:write_x_h] = temp_tile[:write_y_h - tile_y, :write_x_h - tile_x]
+            seed_count_tiles.append(seed_count_tile)
 
-    return frame_out
+    return frame_out, seed_count_tiles
 
 # def get_jump_neighbors(center: tuple, step_size: int):
 #     # assume all are in bounds

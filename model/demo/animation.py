@@ -23,17 +23,25 @@ def animate(dest: list, rgb: np.ndarray, path: str):
     current_loc = initial_loc()
     increments = get_increments(dest)
 
+    seed_counts = []
     with imageio.get_writer(path, fps=30, codec="libx264") as writer:
         frame_seed = initial_frame()
         writer.append_data(seed_to_rgb(frame_seed, rgb))
 
         for t in range(TIMESTEPS):
             current_loc = current_loc + increments
-            frame_seed = frame_JFA(frame_seed, current_loc)
+            frame_seed, seed_count_tiles = frame_JFA(frame_seed, current_loc)
+            seed_counts.append(seed_count_tiles)
             # print(f"completed frame {t+1}.")
             writer.append_data(seed_to_rgb(frame_seed, rgb))
 
-def seed_to_rgb(frame_seed: np.ndarray, seed_rgb: dict):
+    seed_counts = np.array(seed_counts, dtype=np.int16)
+    print(f"Seed Counts / Tile, Mean: {np.mean(seed_counts)}")
+    print(f"Seed Counts / Tile, Max : {np.max (seed_counts)}")
+    print(f"Seed Counts / Tile, Mean of Max across frames: {np.mean(np.max(seed_counts, axis=1))}")
+
+
+def seed_to_rgb(frame_seed: np.ndarray, seed_rgb: np.ndarray):
     return seed_rgb.reshape(-1, 3)[frame_seed]
 
 def initial_frame():
