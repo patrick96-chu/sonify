@@ -13,12 +13,15 @@ from model.demo.jfa import frame_JFA
 from model.demo.algo import run_algo
 from model.demo.png import load_image, write_image
 
+from model.demo.timing import timed
+
 IMAGE_WIDTH = 320
 IMAGE_HEIGHT = 180
 HRES = 1280
 VRES = 720
 TIMESTEPS = 128
 
+@timed
 def animate(dest: list, rgb: np.ndarray, path: str):
     current_loc = initial_loc()
     increments = get_increments(dest)
@@ -83,11 +86,11 @@ def get_increments(dest: list):
 #     animate(dest, seed_rgb)
 
 def test_animation():
-    x = 20
     src_pixels = load_image('model/data/source.png')
-    perm = run_algo(10000 * x)
+    perm = run_algo(LAMBDA = 1, IT = 10000)
     write_image(src_pixels, perm, 'model/out/animation_test.png')
 
     animate(perm, np.array(src_pixels, dtype=np.uint8), 'model/out/animation_test.mp4')
 
-test_animation()
+if __name__ == '__main__':
+    test_animation()
