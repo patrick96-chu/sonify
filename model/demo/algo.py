@@ -1,12 +1,12 @@
 # main algorithm, moves pixels around
 # (y, x) -> y*320+x
 
-from png import load_image
+from model.demo.png import load_image
 from random import randint
 
 LAMBDA = 0
 
-def run_algo(IT = 10000, son_path='data/son.png', src_path='data/source.png'):
+def run_algo(IT = 10000, son_path='model/data/son.png', src_path='model/data/source.png'):
     son_pixels = load_image(son_path)
     src_pixels = load_image(src_path)
 
@@ -19,7 +19,7 @@ def run_algo(IT = 10000, son_path='data/son.png', src_path='data/source.png'):
         return sum([(src_pixel[i] - dest_pixel[i]) ** 2 for i in range(3)])
 
     perm = list(range(320 * 180))
-    
+
     def step():
         id1 = randint(0, 320 * 180 - 1)
         id2 = randint(0, 320 * 180 - 1)
