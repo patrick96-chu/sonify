@@ -29,6 +29,8 @@ def animate(dest: list, rgb: np.ndarray, path: str):
     seed_counts = []
     with imageio.get_writer(path, fps=30, codec="libx264") as writer:
         frame_seed = initial_frame()
+        for _ in range(30):
+            writer.append_data(seed_to_rgb(frame_seed, rgb))
         writer.append_data(seed_to_rgb(frame_seed, rgb))
 
         for t in range(TIMESTEPS):
@@ -36,6 +38,9 @@ def animate(dest: list, rgb: np.ndarray, path: str):
             frame_seed, seed_count_tiles = frame_JFA(frame_seed, current_loc)
             seed_counts.append(seed_count_tiles)
             # print(f"completed frame {t+1}.")
+            writer.append_data(seed_to_rgb(frame_seed, rgb))
+
+        for _ in range(30):
             writer.append_data(seed_to_rgb(frame_seed, rgb))
 
     seed_counts = np.array(seed_counts, dtype=np.int16)
