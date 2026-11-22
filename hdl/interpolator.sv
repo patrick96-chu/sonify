@@ -87,8 +87,8 @@ module interpolator #(
     always_ff @(posedge clk) begin
         valid_3 <= (rst || start_frame) ? 0 : (ready ? valid_2 : valid_3);
         if (ready) begin
-            d_in[30:15] <= ({7'b0, sum_x} << 7) >> S_W;
-            d_in[14:0] <= ({7'b0, sum_y} << 7) >> S_W;
+            d_in[30:16] <= ({7'b0, sum_y} << 7) >> S_W;
+            d_in[15:0] <= ({7'b0, sum_x} << 7) >> S_W;
         end
     end
 
