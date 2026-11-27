@@ -1,5 +1,6 @@
 import os
 import sys
+import argparse
 from pathlib import Path
 from cocotb_tools.runner import get_runner
 
@@ -47,5 +48,27 @@ def sim_jfa_stencil():
 
     sim_runner(source_func, hdl_toplevel, test_module, parameters)
 
+def sim_jfa_comparison():
+    def source_func(hdl_dir):
+        return [hdl_dir / "jfa_comparison.sv"]
+
+    hdl_toplevel = "jfa_comparison"
+    test_module = "sim_jfa_comparison"
+    parameters = {"DATA_WIDTH": 48}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
 if __name__ == "__main__":
-    sim_jfa_stencil()
+    modules = {
+        name[4:]: func
+        for name, func in globals().items()
+        if name.startswith("sim_")
+        and name != "sim_runner"
+        and callable(func)
+    }
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("module_name", choices=modules.keys())
+    args = parser.parse_args()
+
+    modules[args.module_name]()
