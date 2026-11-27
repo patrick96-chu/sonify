@@ -1,7 +1,9 @@
 /* Patrick Chu (p96chu)
 
 Configurable stencil to take in seed (valid, ID, X, Y) one by one in raster order,
-expose relevant 9 candidates for comparison
+exposes relevant 9 candidates for comparison.
+
+Takes in tile offsets from jfa_control, calculates center_x,y, candidates_v by internal counter.
 
 Supports step sizes 4, 2, 1
 */
@@ -14,47 +16,90 @@ module jfa_stencil #(
     DATA_WIDTH     = 48
 ) (
     input   wire                  clk_i,
-    input   wire                  rst_i,
 
-    input   wire                  new_tile_i,
-    input   wire            [1:0] step_size_i,
+    input   wire                  new_pass_i,               // must be asserted at least 1 cycle before seed_data_v
+    input   wire           [10:0] offset_x_i,               // read on new_pass_i. Top left corner of final tile.
+    input   wire            [9:0] offset_y_i,               // read on new_pass_i. Top left corner of final tile.
+    input   wire            [1:0] step_size_i,              // read on new_pass_i. 3, 1, 0.
     input   wire                  seed_data_v_i,
     input   wire [DATA_WIDTH-1:0] seed_data_i,
-    output logic [DATA_WIDTH-1:0] candidate_data_o [8:0]
+
+    output logic           [10:0] center_x_o,               // global coordinate of center candidate
+    output logic            [9:0] center_y_o,               // global coordinate of center candidate
+    output logic                  candidates_v_o,           // candidate inside next pass?
+    output logic [DATA_WIDTH-1:0] candidates_o [8:0]
 );
 
-    // typedef logic [DATA_WIDTH-1:0] seed_data_t;
+    logic [10:0] offset_x_q;
+    logic  [9:0] offset_y_q;
+    logic  [1:0] step_size_q;
+    logic signed [6:0] local_center_x_q, local_center_x_d, local_center_y_q, local_center_y_d; // relative to same cell that offset_x,y references
 
-    // seed_data_t seed_data_0_0_q, seed_data_0_1_q, seed_data_0_2_q,
-    //             seed_data_1_0_q, seed_data_1_1_q, seed_data_1_2_q,
-    //             seed_data_2_0_q, seed_data_2_1_q, seed_data_2_2_q;
+    logic [1:0] step_size_d;
+    logic [2:0] margin_size;
+    logic [6:0] local_rst_value;
+    logic signed [6:0] next_tile_min, next_tile_max; // (inclusive, exclusive)
+    always_comb begin
+        step_size_d = new_pass_i ? step_size_i : step_size_q;
+        margin_size = (step_size_d == 2'b11) ? 3'd7 : ((step_size_d == 2'b01) ? 3'd3 : 3'd1);
+        local_rst_value = (step_size_d == 2'b11) ? 7'(-11) : ((step_size_d == 2'b01) ? 7'(-5) : 7'(-2));
+        next_tile_min = (step_size_d == 2'b11) ? 7'(-3) : ((step_size_d == 2'b01) ? 7'(-1) : 7'(0));
+        next_tile_max = (step_size_d == 2'b11) ? 7'(53) : ((step_size_d == 2'b01) ? 7'(51) : 7'(50));
 
+        local_center_x_d = local_center_x_q;
+        local_center_y_d = local_center_y_q;
+
+        if (new_pass_i) begin
+            local_center_x_d = local_rst_value;
+            local_center_y_d = local_rst_value;
+        end else if (seed_data_v_i) begin
+            if (local_center_x_q == 7'(MAX_TILE_WIDTH - 15) + 7'(step_size_d)) begin
+                local_center_x_d = local_rst_value;
+                local_center_y_d = local_center_y_q + 1;
+            end else begin
+                local_center_x_d = local_center_x_q + 1;
+            end
+        end
+    end
 
     always_ff @(posedge clk_i) begin
-        // seed_data_2_2_q <= seed_data_v_i ? seed_data_i : seed_data_2_2_q;
-        candidate_data_o[0] <= seed_data_v_i ? seed_data_i : candidate_data_o[0];
+        if (new_pass_i) begin
+            offset_x_q  <= offset_x_i;
+            offset_y_q  <= offset_y_i;
+            step_size_q <= step_size_i;
+        end
+
+        local_center_x_q <= local_center_x_d;
+        local_center_y_q <= local_center_y_d;
+
+        candidates_v_o  <= seed_data_v_i &&
+                            (local_center_x_q >= next_tile_min && local_center_x_q < next_tile_max) &&
+                            (local_center_y_q >= next_tile_min && local_center_y_q < next_tile_max);
+
+        center_x_o      <= offset_x_q + 11'(local_center_x_q);
+        center_y_o      <= offset_y_q + 10'(local_center_y_q);
+
+        candidates_o[0] <= seed_data_v_i ? seed_data_i : candidates_o[0];
     end
 
     variable_shift_delay #(
         .DATA_WIDTH
     ) vsd_2_1 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        // .data_d_i(seed_data_2_2_q),
-        // .data_q_o(seed_data_2_1_q)
-        .data_d_i(candidate_data_o[0]),
-        .data_q_o(candidate_data_o[1])
+        .data_d_i(candidates_o[0]),
+        .data_q_o(candidates_o[1])
     );
 
     variable_shift_delay #(
         .DATA_WIDTH
     ) vsd_2_0 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[1]),
-        .data_q_o(candidate_data_o[2])
+        .data_d_i(candidates_o[1]),
+        .data_q_o(candidates_o[2])
     );
 
     variable_line_delay #(
@@ -62,21 +107,21 @@ module jfa_stencil #(
         .DATA_WIDTH
     ) vld_1 (
         .clk_i,
-        .new_tile_i,
-        .step_size_i,
+        .new_pass_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[2]),
-        .data_q_o(candidate_data_o[3])
+        .data_d_i(candidates_o[2]),
+        .data_q_o(candidates_o[3])
     );
 
     variable_shift_delay #(
         .DATA_WIDTH
     ) vsd_1_1 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[3]),
-        .data_q_o(candidate_data_o[4])
+        .data_d_i(candidates_o[3]),
+        .data_q_o(candidates_o[4])
     );
 
 
@@ -84,10 +129,10 @@ module jfa_stencil #(
         .DATA_WIDTH
     ) vsd_1_0 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[4]),
-        .data_q_o(candidate_data_o[5])
+        .data_d_i(candidates_o[4]),
+        .data_q_o(candidates_o[5])
     );
 
     variable_line_delay #(
@@ -95,21 +140,21 @@ module jfa_stencil #(
         .DATA_WIDTH
     ) vld_0 (
         .clk_i,
-        .new_tile_i,
-        .step_size_i,
+        .new_pass_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[5]),
-        .data_q_o(candidate_data_o[6])
+        .data_d_i(candidates_o[5]),
+        .data_q_o(candidates_o[6])
     );
 
     variable_shift_delay #(
         .DATA_WIDTH
     ) vsd_0_1 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[6]),
-        .data_q_o(candidate_data_o[7])
+        .data_d_i(candidates_o[6]),
+        .data_q_o(candidates_o[7])
     );
 
 
@@ -117,10 +162,10 @@ module jfa_stencil #(
         .DATA_WIDTH
     ) vsd_0_0 (
         .clk_i,
-        .step_size_i,
+        .step_size_i(step_size_d),
         .data_v_i(seed_data_v_i),
-        .data_d_i(candidate_data_o[7]),
-        .data_q_o(candidate_data_o[8])
+        .data_d_i(candidates_o[7]),
+        .data_q_o(candidates_o[8])
     );
 
 endmodule
@@ -175,7 +220,7 @@ module variable_line_delay #(
     DATA_WIDTH = 48
 ) (
     input   wire                  clk_i,
-    input   wire                  new_tile_i,
+    input   wire                  new_pass_i,
     input   wire            [1:0] step_size_i,
     input   wire                  data_v_i,
     input   wire [DATA_WIDTH-1:0] data_d_i,
@@ -189,7 +234,7 @@ module variable_line_delay #(
     logic read_v_q, read_v_d;
 
     always @(posedge clk_i) begin
-        if (new_tile_i) begin
+        if (new_pass_i) begin
             write_ptr_q <= '0;
             read_ptr_q  <= '0;
             read_v_q    <= '0;
