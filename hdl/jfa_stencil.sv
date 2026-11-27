@@ -24,8 +24,8 @@ module jfa_stencil #(
     input   wire                  seed_data_v_i,
     input   wire [DATA_WIDTH-1:0] seed_data_i,
 
-    output logic           [10:0] center_x_o,               // global coordinate of center candidate
-    output logic            [9:0] center_y_o,               // global coordinate of center candidate
+    output logic signed    [11:0] center_x_o,               // global coordinate of center candidate
+    output logic signed    [10:0] center_y_o,               // global coordinate of center candidate
     output logic                  candidates_v_o,           // candidate inside next pass?
     output logic [DATA_WIDTH-1:0] candidates_o [8:0]
 );
@@ -66,8 +66,8 @@ module jfa_stencil #(
         if (new_pass_i) begin
             offset_x_q  <= offset_x_i;
             offset_y_q  <= offset_y_i;
-            step_size_q <= step_size_i;
         end
+        step_size_q <= step_size_d;
 
         local_center_x_q <= local_center_x_d;
         local_center_y_q <= local_center_y_d;
@@ -76,8 +76,8 @@ module jfa_stencil #(
                             (local_center_x_q >= next_tile_min && local_center_x_q < next_tile_max) &&
                             (local_center_y_q >= next_tile_min && local_center_y_q < next_tile_max);
 
-        center_x_o      <= offset_x_q + 11'(local_center_x_q);
-        center_y_o      <= offset_y_q + 10'(local_center_y_q);
+        center_x_o      <= $signed({1'b0, offset_x_q}) + 12'(local_center_x_q);
+        center_y_o      <= $signed({1'b0, offset_y_q}) + 11'(local_center_y_q);
 
         candidates_o[0] <= seed_data_v_i ? seed_data_i : candidates_o[0];
     end
