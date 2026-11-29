@@ -27,6 +27,7 @@ def animate(dest: list, rgb: np.ndarray, path: str):
     increments = get_increments(dest)
 
     seed_counts = []
+    overflows = []
     with imageio.get_writer(path, fps=30, codec="libx264") as writer:
         frame_seed = initial_frame()
         for _ in range(30):
@@ -35,8 +36,9 @@ def animate(dest: list, rgb: np.ndarray, path: str):
 
         for t in range(TIMESTEPS):
             current_loc = current_loc + increments
-            frame_seed, seed_count_tiles = frame_JFA(frame_seed, current_loc)
+            frame_seed, seed_count_tiles, overflow_tiles = frame_JFA(frame_seed, current_loc)
             seed_counts.append(seed_count_tiles)
+            overflows.append(overflow_tiles)
             # print(f"completed frame {t+1}.")
             writer.append_data(seed_to_rgb(frame_seed, rgb))
 
@@ -47,6 +49,11 @@ def animate(dest: list, rgb: np.ndarray, path: str):
     print(f"Seed Counts / Tile, Mean: {np.mean(seed_counts)}")
     print(f"Seed Counts / Tile, Max : {np.max (seed_counts)}")
     print(f"Seed Counts / Tile, Mean of Max across frames: {np.mean(np.max(seed_counts, axis=1))}")
+
+    overflows = np.array(overflows, dtype=np.int16)
+    print(f"Overflows / Tile, Mean: {np.mean(overflows)}")
+    print(f"Overflows / Tile, Max : {np.max (overflows)}")
+    print(f"Overflows / Tile, Mean of Max across frames: {np.mean(np.max(overflows, axis=1))}")
 
 
 def seed_to_rgb(frame_seed: np.ndarray, seed_rgb: np.ndarray):
