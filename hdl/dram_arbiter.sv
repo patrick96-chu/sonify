@@ -6,14 +6,14 @@ module dram_arbiter #(
     parameter int ADDR_W = 24,
     parameter int DEPTH = 16
 )(
-    input  wire                clk,
-    input  wire                rst,
+    input  wire                 clk,
+    input  wire                 rst,
 
     input  wire  [N - 1:0]      memreq_en_i,
     input  wire  [N - 1:0]      memreq_we_i,
     input  wire  [ADDR_W - 1:0] memreq_addr_i [N - 1:0],
     input  wire  [127:0]        memreq_din_i  [N - 1:0],
-    input  wire  [15:0]         memreq_sel_i. [N - 1:0],
+    input  wire  [15:0]         memreq_sel_i  [N - 1:0],
     output logic [N - 1:0]      memreq_busy_o,
     output logic [N - 1:0]      memreq_ack_o,
     output logic [127:0]        memreq_dout_o,
@@ -37,7 +37,7 @@ module dram_arbiter #(
         exists = 0;
         for (int i = N - 1; i >= 0; i--)
             if (memreq_en_i[i]) begin
-                give = i;
+                give = ID_W'(i);
                 exists = 1;
             end
     end
@@ -60,10 +60,10 @@ module dram_arbiter #(
     // satisfy queued req
     assign wb_stb = exists && !full;
     assign wb_cyc = wb_stb || !empty;
-    assign wb_we = memreq_we_i[grant];
-    assign wb_addr = memreq_addr_i[grant];
-    assign wb_wdata = memreq_din_i[grant];
-    assign wb_sel = memreq_we_i[grant] ? memreq_sel_i[grant] : 16'hFFFF;
+    assign wb_we = memreq_we_i[give];
+    assign wb_addr = memreq_addr_i[give];
+    assign wb_wdata = memreq_din_i[give];
+    assign wb_sel = memreq_we_i[give] ? memreq_sel_i[give] : 16'hFFFF;
     // wait if stall, full fifo, or higher priority
     logic higher;
     always_comb begin
@@ -77,7 +77,7 @@ module dram_arbiter #(
     assign memreq_dout_o = wb_rdata;
     always_comb begin
         for (int i = 0; i < N; i++)
-            memreq_ack_o[i] = wb_ack && (queued_id == i);
+            memreq_ack_o[i] = wb_ack && (queued_id == ID_W'(i));
     end
 endmodule
 
