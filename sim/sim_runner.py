@@ -58,6 +58,16 @@ def sim_jfa_comparison():
 
     sim_runner(source_func, hdl_toplevel, test_module, parameters)
 
+def sim_jfa_seed_table():
+    def source_func(hdl_dir):
+        return [hdl_dir / "jfa_seed_table.sv"]
+
+    hdl_toplevel = "jfa_seed_table"
+    test_module = "sim_jfa_seed_table"
+    parameters = {"WAYS": 4, "SETS": 512, "CAM_SIZE": 16}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
 if __name__ == "__main__":
     modules = {
         name[4:]: func
