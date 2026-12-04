@@ -22,7 +22,7 @@ module sonify_pixel_sampler (
         .random_o(random_bits)
     );
     assign candidate = random_bits - 1;
-    assign in_range = candidate < 57599;
+    assign in_range = candidate < 57600;
     assign valid_o = !rst_i && in_range;
     assign pixel_id_o = candidate[15:0];
     assign advance = !rst_i && (!in_range || ready_i);
