@@ -92,11 +92,15 @@ module xpm_fifo_sync_wrapper #(
     logic do_write, do_read;
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
-            waddr_q <= '0;
-            raddr_q <= '0;
+            rst_busy_o  <= 1'b1;
 
-            dout_o  <= '0;
+            waddr_q     <= '0;
+            raddr_q     <= '0;
+
+            dout_o      <= '0;
         end else begin
+            rst_busy_o  <= '0;
+
             if (do_write) begin
                 waddr_q <= waddr_q + (LOG_DEPTH+1)'(1);
                 mem[(LOG_DEPTH)'(waddr_q)] <= din_i;
@@ -111,8 +115,6 @@ module xpm_fifo_sync_wrapper #(
     end
 
     always_comb begin
-        rst_busy_o  = '0;
-
         full_o      = (waddr_q ^ (LOG_DEPTH+1)'(1 << LOG_DEPTH)) == raddr_q;
         empty_o     = waddr_q == raddr_q;
         do_write    = wr_en_i && !full_o;
