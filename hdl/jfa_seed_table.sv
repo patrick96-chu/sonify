@@ -123,22 +123,16 @@ module jfa_seed_table #(
         miss_bank_q         <= miss_bank_d;
     end
 
+    logic error_state;
     logic accept_prefetch, accept_lookup;
+    assign ready_o = &rst_done && (!busy_q || (prefetch_ing_q2 && (hash_table_dout_q[47] || cam_dout[47])));
+    assign accept_prefetch = ready_o && prefetch_seed_v_i && !lookup_seed_v_i;
+    assign accept_lookup = ready_o && lookup_seed_v_i && !prefetch_seed_v_i;
     always_comb begin
         busy_d = busy_q;
         overflow_d = overflow_o;
 
-        error_o = '0;
-        // unsupported simultaneous operations
-        // if ((prefetch_seed_v_i && miss_data_v_i) ||
-        //     (prefetch_seed_v_i && lookup_seed_v_i) ||
-        //     (miss_data_v_i && lookup_seed_v_i)) error_o = 1'b1;
-        if (prefetch_seed_v_i && lookup_seed_v_i) error_o = 1'b1;
-
-
-        ready_o = &rst_done && (!busy_q || (prefetch_ing_q2 && (hash_table_dout_q[47] || cam_dout[47])));
-        accept_prefetch = ready_o && prefetch_seed_v_i && !lookup_seed_v_i;
-        accept_lookup = ready_o && lookup_seed_v_i && !prefetch_seed_v_i;
+        error_state = prefetch_seed_v_i && lookup_seed_v_i;
 
         // read 0: request
         addrb = lookup_seed_i;
@@ -192,12 +186,13 @@ module jfa_seed_table #(
         end
 
         // if regular lookup, present data at output
+        // if miss, just output invalid
         lookup_data_o = hash_table_dout_q[47] ? hash_table_dout_q : cam_dout;
-        if (lookup_ing_q2) begin
-            if (!(hash_table_dout_q[47] || cam_dout[47])) error_o = 1'b1;
-        end else begin
-            lookup_data_o[47] = '0;
-        end
+        // if (lookup_ing_q2) begin
+        //     if (!(hash_table_dout_q[47] || cam_dout[47])) error_o = 1'b1;
+        // end else begin
+        //     lookup_data_o[47] = '0;
+        // end
 
         // miss request returned: write request
         addra   = '0;
@@ -219,7 +214,7 @@ module jfa_seed_table #(
 
         if (accept_prefetch) busy_d = 1'b1;
 
-        if (cam_error) error_o = 1'b1;
+        error_o = cam_error || error_state;
     end
 endmodule
 
@@ -314,13 +309,11 @@ module jfa_seed_cam #(
             count_q         <= '0;
             lookup_match_q  <= '0;
             dout_o          <= '0;
-            full_o          <= '0;
         end else begin
             mem_q           <= mem_d;
             count_q         <= (wen_i && !lookup_hit && !full_o) ? (count_q + (LOG_CAM_SIZE+1)'(1)) : count_q;
             lookup_match_q  <= lookup_match_d;
             dout_o          <= dout_d;
-            full_o          <= count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
         end
 
     end
@@ -331,7 +324,7 @@ module jfa_seed_cam #(
         error_o = '0;
 
         mem_d = mem_q;
-        // full_o = count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
+        full_o = count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
         dout_d = '0;
 
         // lookup
