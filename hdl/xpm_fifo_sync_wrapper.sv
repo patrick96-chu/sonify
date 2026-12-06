@@ -6,7 +6,7 @@ Always read latency 1, no advanced features, equal WR-RD widths.
 
 */
 
-`include "include/definitions.sv"
+`include "definitions.sv"
 
 `timescale 1ns / 1ps
 `default_nettype none

@@ -9,7 +9,7 @@ Assumes:
 - writeback fifos are never full
 */
 
-`include "include/definitions.sv"
+`include "definitions.sv"
 
 `timescale 1ns / 1ps
 `default_nettype none
@@ -62,7 +62,7 @@ module jfa_top
         end
     end
 
-    logic error_prefetch_underflow;
+    // logic error_prefetch_underflow;
     logic prefetch_seed_r, prefetch_seed_a;
     logic new_tile_a;
     assign prefetch_seed_r  = !rst_i && table_ready[~active_table_q] && !input_full && !input_rst_busy;
@@ -71,7 +71,7 @@ module jfa_top
     assign new_tile_r_o     = !rst_i && (pf_state_q == PF_IDLE) && !input_rst_busy;
     assign new_tile_a       = new_tile_i && new_tile_r_o;
     always_comb begin
-        error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
+        // error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
 
         pf_cnt_d    = pf_cnt_q;
         pf_state_d  = pf_state_q;

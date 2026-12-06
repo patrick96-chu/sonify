@@ -3,7 +3,7 @@
 Global definitions, if any
 
 Usage:
-`include "include/definitions.sv" at top
+`include "definitions.sv" at top
 
 import definitions::*; right after first line of module declaration, before parentheses
 
