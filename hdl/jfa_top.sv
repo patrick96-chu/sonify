@@ -1,9 +1,12 @@
 /* Patrick Chu (p96chu)
 
-Top-level controller for JFA.
+Top-level controller for JFA (tile-level).
 
 Manages active cache, control signals for submodules.
 
+Assumes:
+- prefetch fifo is fwft
+- writeback fifos are never full
 */
 
 `include "include/definitions.sv"
@@ -17,12 +20,13 @@ module jfa_top
     input   wire        clk_i,
     input   wire        rst_i,
 
-    input   wire        new_tile_i,             // pulse on new tile's seeds being prefetched
+    input   wire        new_tile_i,             // high when new tile present in prefetch fifo
     input   wire [10:0] offset_x_i,
     input   wire  [9:0] offset_y_i,
+    output logic        new_tile_r_o,           // ready to prefetch -> input a new tile
 
     input   wire        prefetch_empty_i,
-    input   wire[127:0] prefetch_data_i,
+    input   wire [15:0] prefetch_dout_i,
     output logic        prefetch_rd_en_o,
 
     output logic        miss_req_o,
@@ -39,52 +43,59 @@ module jfa_top
     output logic        error_o
 );
 
-    // prefetch table: only begin after PASS_4 of previous tile completed (empty input fifo)
-    logic         prefetch_data_v_q, prefetch_data_v_d;
-    logic [127:0] prefetch_data_q, prefetch_data_d;
-    logic   [3:0] prefetch_data_cnt_q, prefetch_data_cnt_d;
+    localparam CELL_CNT_WIDTH = $clog2(JFA_TILE_WIDTH * JFA_TILE_WIDTH) + 1;
+
+    // v2 (actual prefetch controller)
+    // uses counts # of prefetched seeds allows for more parallelization
+    // PF_DONE state is waiting for prefetched tile in input_tile to be accepted by JFA
+    typedef enum {PF_IDLE, PF_FILL, PF_DONE} pf_e;
+    pf_e pf_state_q, pf_state_d;
+    logic [CELL_CNT_WIDTH-1:0] pf_cnt_q, pf_cnt_d;
+
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
-            prefetch_data_v_q   <= '0;
-            prefetch_data_cnt_q <= '0;
+            pf_cnt_q    <= '0;
+            pf_state_q  <= PF_IDLE;
         end else begin
-            prefetch_data_v_q   <= prefetch_data_v_d;
-            prefetch_data_cnt_q <= prefetch_data_cnt_d;
+            pf_cnt_q    <= pf_cnt_d;
+            pf_state_q  <= pf_state_d;
         end
-
-        prefetch_data_q <= prefetch_data_d;
     end
 
-    logic         prefetch_seed_v, prefetch_seed_r, prefetch_seed_a;
-    logic [15:0]  prefetch_seed;
+    logic error_prefetch_underflow;
+    logic prefetch_seed_r, prefetch_seed_a;
+    logic new_tile_a;
+    assign prefetch_seed_r  = !rst_i && table_ready[~active_table_q] && !input_full && !input_rst_busy;
+    assign prefetch_seed_a  = prefetch_seed_r && (pf_state_q == PF_FILL) && !prefetch_empty_i;
+    assign prefetch_rd_en_o = prefetch_seed_a;
+    assign new_tile_r_o     = !rst_i && (pf_state_q == PF_IDLE) && !input_rst_busy;
+    assign new_tile_a       = new_tile_i && new_tile_r_o;
     always_comb begin
-        prefetch_rd_en_o    = '0;
+        error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
 
-        prefetch_data_v_d   = '0;
-        prefetch_data_d     = prefetch_data_q;
-        prefetch_data_cnt_d = prefetch_data_cnt_q;
+        pf_cnt_d    = pf_cnt_q;
+        pf_state_d  = pf_state_q;
 
-        prefetch_seed_v     = prefetch_data_cnt_q > '0;
-        prefetch_seed_r     = table_ready[~active_table_q] && !input_full && !input_rst_busy;
-        prefetch_seed_a     = prefetch_seed_v && prefetch_seed_r;
-        prefetch_seed       = prefetch_data_q[15:0];
+        case (pf_state_q)
+            PF_IDLE: begin
+                if (new_tile_a) begin
+                    pf_cnt_d   = CELL_CNT_WIDTH'(JFA_TILE_WIDTH * JFA_TILE_WIDTH);
+                    pf_state_d = PF_FILL;
+                end
+            end
+            PF_FILL: begin
+                if (prefetch_seed_a) begin
+                    pf_cnt_d  = pf_cnt_q - CELL_CNT_WIDTH'(1);
 
-        // assume animation controller does not present next tile while still populating table
-        if (!prefetch_data_v_q && !prefetch_seed_v && state_q != PASS_4 && !prefetch_empty_i) begin
-            prefetch_data_v_d   = 1'b1;
-            prefetch_rd_en_o    = 1'b1;
-        end
-
-        if (prefetch_data_v_q) begin
-            prefetch_data_d     = prefetch_data_i;
-            prefetch_data_cnt_d = 4'd8;
-        end else if (prefetch_seed_a) begin
-            prefetch_data_d     = prefetch_data_q >> 16;
-            prefetch_data_cnt_d = prefetch_data_cnt_q - 4'(1);
-
-            // writing to input_tile handled by module instantiation
-        end
+                    if (pf_cnt_q == CELL_CNT_WIDTH'(1)) pf_state_d = PF_DONE;
+                end
+            end
+            PF_DONE: if (prefetch_tile_a) pf_state_d = PF_IDLE;
+            default: pf_state_d = PF_IDLE;
+        endcase
     end
+
+
 
     logic        input_rst_busy;
     logic        input_rd_en;
@@ -99,7 +110,7 @@ module jfa_top
         .rst_busy_o(input_rst_busy),
 
         .wr_en_i   (prefetch_seed_a),
-        .din_i     (prefetch_seed),
+        .din_i     (prefetch_dout_i),
         .rd_en_i   (input_rd_en),
         .dout_o    (input_dout),
 
@@ -123,7 +134,8 @@ module jfa_top
     genvar t;
     generate
         for (t = 0; t < 2; t++) begin
-            logic is_active = active_table_q == 1'(t);
+            logic is_active;
+            assign is_active = active_table_q == 1'(t);
 
             jfa_seed_table #(
                 .WAYS    (JFA_TABLE_WAYS),
@@ -131,11 +143,11 @@ module jfa_top
                 .CAM_SIZE(JFA_CAM_SIZE)
             ) seed_table (
                 .clk_i,
-                .rst_i            (rst_i || (new_tile_i && !is_active)),
+                .rst_i            (rst_i || (new_tile_a && !is_active)),
                 .ready_o          (table_ready[t]),
 
                 .prefetch_seed_v_i(prefetch_seed_a && !is_active),
-                .prefetch_seed_i  (prefetch_seed),
+                .prefetch_seed_i  (prefetch_dout_i),
 
                 .miss_req_o       (miss_req[t]),
                 .miss_seed_o      (miss_seed[t]),
@@ -162,18 +174,17 @@ module jfa_top
 
 
     // transistion between states when last seed enters destination buffer(s)
-    typedef enum {IDLE, PASS_4, PASS_2, PASS_1, RGB} jfa_s;
-    jfa_s state_q, state_d;
+    typedef enum {IDLE, PASS_4, PASS_2, PASS_1, RGB} jfa_e;
+    jfa_e jfa_state_q, jfa_state_d;
 
     logic [10:0] offset_x_q, offset_x_q2, offset_x_d2;
     logic  [9:0] offset_y_q, offset_y_q2, offset_y_d2;
 
-    localparam CELL_CNT_WIDTH = $clog2(JFA_TILE_WIDTH * JFA_TILE_WIDTH) + 1;
     logic [CELL_CNT_WIDTH-1:0] orig_cnt_q, orig_cnt_d, dest_cnt_q, dest_cnt_d;
 
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
-            state_q <= IDLE;
+            jfa_state_q <= IDLE;
 
             active_table_q <= 1'b1;
 
@@ -182,7 +193,7 @@ module jfa_top
 
             lookup_seed_v_q <= '0;
         end else begin
-            state_q <= state_d;
+            jfa_state_q <= jfa_state_d;
 
             active_table_q <= active_table_d;
 
@@ -191,7 +202,7 @@ module jfa_top
 
             lookup_seed_v_q <= lookup_seed_v_d;
 
-            if (new_tile_i) begin
+            if (new_tile_a) begin
                 // q for tile currently prefetching seed/data
                 offset_x_q <= offset_x_i;
                 offset_y_q <= offset_y_i;
@@ -201,14 +212,19 @@ module jfa_top
         end
     end
 
-    logic doing_pass = (state_q == PASS_4 || state_q == PASS_2 || state_q == PASS_1);
-    logic error_state, error_underflow, error_extra;
-    always_comb begin
-        error_state     = '0;
-        error_underflow = '0;
-        error_extra     = '0;
+    logic prefetch_tile_a;
+    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q];
 
-        state_d         = state_q;
+    logic doing_pass;
+    logic error_underflow, error_input_size, error_inter_overflow;
+    always_comb begin
+        doing_pass = (jfa_state_q == PASS_4 || jfa_state_q == PASS_2 || jfa_state_q == PASS_1);
+
+        error_underflow = '0;
+        error_input_size = '0;
+        error_inter_overflow = doing_pass && best_seed_v && inter_full;
+
+        jfa_state_d     = jfa_state_q;
         active_table_d  = active_table_q;
 
         orig_cnt_d      = orig_cnt_q;
@@ -229,10 +245,11 @@ module jfa_top
         new_seed_v_o    = '0;
         new_seed_o      = best_seed;
 
-        case (state_q)
+        case (jfa_state_q)
             IDLE: begin
-                if (input_full && table_ready[~active_table_q]) begin
-                    state_d         = PASS_4;
+                if (prefetch_tile_a) begin
+                    error_input_size = !input_full;
+                    jfa_state_d = PASS_4;
                     active_table_d  = ~active_table_q;
 
                     orig_cnt_d  = CELL_CNT_WIDTH'(JFA_TILE_WIDTH * JFA_TILE_WIDTH);
@@ -249,7 +266,6 @@ module jfa_top
 
             PASS_4: begin
                 error_underflow = (orig_cnt_q > '0) && input_empty;
-                error_extra     = (orig_cnt_q == '0) && !input_empty;
                 lookup_seed_v_d = (orig_cnt_q > '0) && table_ready[active_table_q] && !input_empty && !input_rst_busy;
                 lookup_seed = input_dout;
 
@@ -263,7 +279,7 @@ module jfa_top
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
-                        state_d = PASS_2;
+                        jfa_state_d = PASS_2;
 
                         orig_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 8) * (JFA_TILE_WIDTH - 8));
                         dest_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 12) * (JFA_TILE_WIDTH - 12));
@@ -290,7 +306,7 @@ module jfa_top
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
-                        state_d = PASS_1;
+                        jfa_state_d = PASS_1;
 
                         orig_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 12) * (JFA_TILE_WIDTH - 12));
                         dest_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 14) * (JFA_TILE_WIDTH - 14));
@@ -317,7 +333,7 @@ module jfa_top
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
-                        state_d = RGB;
+                        jfa_state_d = RGB;
 
                         orig_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 14) * (JFA_TILE_WIDTH - 14));
                         dest_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 14) * (JFA_TILE_WIDTH - 14));
@@ -338,17 +354,14 @@ module jfa_top
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
-                        state_d = IDLE;
+                        jfa_state_d = IDLE;
 
-                        orig_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 14) * (JFA_TILE_WIDTH - 14));
-                        dest_cnt_d  = CELL_CNT_WIDTH'((JFA_TILE_WIDTH - 14) * (JFA_TILE_WIDTH - 14));
+                        orig_cnt_d  = '0;
+                        dest_cnt_d  = '0;
                     end
                 end
             end
-            default: begin
-                state_d = state_q;
-                error_state = 1'b1;
-            end
+            default: jfa_state_d = IDLE;
         endcase
     end
 
@@ -438,14 +451,19 @@ module jfa_top
         .clk_i,
         .rst_i,
 
-        .rgb_v_i (lookup_seed_v_q3 && state_q == RGB),
+        .rgb_v_i (lookup_seed_v_q3 && jfa_state_q == RGB),
         .rgb_i   (lookup_data[71:48]),
 
         .word_v_o(rgb_word_v_o),
         .word_o  (rgb_word_o)
     );
 
-    assign error_o = |table_error || error_state || error_underflow || error_extra;
+
+
+    always_ff @(posedge clk_i) begin
+        if (rst_i) error_o <= '0;
+        else error_o <= error_o || (|table_error) || error_underflow || error_input_size || error_inter_overflow;
+    end
 endmodule
 
 `default_nettype wire
