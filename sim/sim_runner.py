@@ -14,10 +14,12 @@ def sim_runner(source_func, hdl_toplevel, test_module, parameters={}):
     # os.environ["PYTHONPATH"] = str(proj_path)
 
     sources = source_func(hdl_dir)
+    includes = [ hdl_dir ]
 
     runner = get_runner(sim)
     runner.build(
         sources=sources,
+        includes=includes,
         hdl_toplevel=hdl_toplevel,
         always=True,
         build_args=["-Wall", "--trace", "--trace-structs"],
@@ -65,6 +67,18 @@ def sim_jfa_seed_table():
     hdl_toplevel = "jfa_seed_table"
     test_module = "sim_jfa_seed_table"
     parameters = {"WAYS": 4, "SETS": 512, "CAM_SIZE": 16}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
+def sim_jfa_top():
+    def source_func(hdl_dir):
+        sources = list(hdl_dir.glob("jfa*.sv"))
+        sources += [ hdl_dir / f for f in ["xpm_fifo_sync_wrapper.sv", "pipeliner.sv", "definitions.sv"]]
+        return sources
+
+    hdl_toplevel = "jfa_top"
+    test_module = "sim_jfa_top"
+    parameters = {}
 
     sim_runner(source_func, hdl_toplevel, test_module, parameters)
 
