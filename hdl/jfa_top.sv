@@ -34,8 +34,8 @@ module jfa_top
     input   wire        miss_data_v_i,
     input   wire [54:0] miss_data_i,
 
-    output logic        new_seed_v_o,
-    output logic [15:0] new_seed_o,
+    output logic        seed_word_v_o,
+    output logic[127:0] seed_word_o,
     output logic        rgb_word_v_o,
     output logic[127:0] rgb_word_o,
 
@@ -242,9 +242,6 @@ module jfa_top
         input_rd_en     = '0;
         inter_rd_en     = '0;
 
-        new_seed_v_o    = '0;
-        new_seed_o      = best_seed;
-
         case (jfa_state_q)
             IDLE: begin
                 if (prefetch_tile_a) begin
@@ -329,7 +326,6 @@ module jfa_top
                 end
 
                 if (best_seed_v) begin
-                    new_seed_v_o = 1'b1;
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
@@ -446,6 +442,20 @@ module jfa_top
     );
 
 
+    jfa_seed_pack #(
+        .FINAL_TILE_WIDTH(JFA_TILE_WIDTH - 14)
+    ) seed_pack (
+        .clk_i,
+        .rst_i,
+
+        .word_offset_i(offset_x_q2[2:0]),
+        
+        .seed_v_i     (best_seed_v && jfa_state_q == PASS_1),
+        .seed_i       (best_seed),
+
+        .word_v_o     (seed_word_v_o),
+        .word_o       (seed_word_o)
+    );
 
     jfa_rgb_pack rgb_pack (
         .clk_i,
