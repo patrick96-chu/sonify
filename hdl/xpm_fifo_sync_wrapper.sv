@@ -1,6 +1,6 @@
 /* Patrick Chu (p96chu)
 
-Synchronous XPM_FIFO_SYNC wrapper, including simulation version.
+XPM_FIFO_SYNC wrapper, including simulation version.
 To be used for JFA post-prefetch FIFO and inter-pass FIFO
 Always read latency 1, no advanced features, equal WR-RD widths.
 
