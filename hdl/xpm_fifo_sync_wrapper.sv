@@ -6,7 +6,7 @@ Always read latency 1, no advanced features, equal WR-RD widths.
 
 */
 
-`include "definitions.sv"
+`include "include/definitions.sv"
 
 `timescale 1ns / 1ps
 `default_nettype none
@@ -114,9 +114,9 @@ module xpm_fifo_sync_wrapper #(
 
     end
 
+    assign full_o  = (waddr_q ^ (LOG_DEPTH+1)'(1 << LOG_DEPTH)) == raddr_q;
+    assign empty_o = waddr_q == raddr_q;
     always_comb begin
-        full_o      = (waddr_q ^ (LOG_DEPTH+1)'(1 << LOG_DEPTH)) == raddr_q;
-        empty_o     = waddr_q == raddr_q;
         do_write    = wr_en_i && !full_o;
         do_read     = rd_en_i && !empty_o;
     end
