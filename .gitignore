@@ -4,3 +4,6 @@ __pycache__
 .vscode
 model/out
 sim/sim_build
+.Xil
+vivado*
+obj
