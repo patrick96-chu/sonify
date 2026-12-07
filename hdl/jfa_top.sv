@@ -449,7 +449,7 @@ module jfa_top
         .rst_i,
 
         .word_offset_i(offset_x_q2[2:0]),
-        
+
         .seed_v_i     (best_seed_v && jfa_state_q == PASS_1),
         .seed_i       (best_seed),
 

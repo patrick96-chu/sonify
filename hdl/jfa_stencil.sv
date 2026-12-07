@@ -83,7 +83,7 @@ module jfa_stencil #(
     end
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_2_1 (
         .clk_i,
         .step_size_i(step_size_d),
@@ -93,7 +93,7 @@ module jfa_stencil #(
     );
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_2_0 (
         .clk_i,
         .step_size_i(step_size_d),
@@ -103,8 +103,8 @@ module jfa_stencil #(
     );
 
     variable_line_delay #(
-        .MAX_TILE_WIDTH,
-        .DATA_WIDTH
+        .MAX_TILE_WIDTH(MAX_TILE_WIDTH),
+        .DATA_WIDTH(DATA_WIDTH)
     ) vld_1 (
         .clk_i,
         .new_pass_i,
@@ -115,7 +115,7 @@ module jfa_stencil #(
     );
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_1_1 (
         .clk_i,
         .step_size_i(step_size_d),
@@ -126,7 +126,7 @@ module jfa_stencil #(
 
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_1_0 (
         .clk_i,
         .step_size_i(step_size_d),
@@ -136,8 +136,8 @@ module jfa_stencil #(
     );
 
     variable_line_delay #(
-        .MAX_TILE_WIDTH,
-        .DATA_WIDTH
+        .MAX_TILE_WIDTH(MAX_TILE_WIDTH),
+        .DATA_WIDTH(DATA_WIDTH)
     ) vld_0 (
         .clk_i,
         .new_pass_i,
@@ -148,7 +148,7 @@ module jfa_stencil #(
     );
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_0_1 (
         .clk_i,
         .step_size_i(step_size_d),
@@ -159,7 +159,7 @@ module jfa_stencil #(
 
 
     variable_shift_delay #(
-        .DATA_WIDTH
+        .DATA_WIDTH(DATA_WIDTH)
     ) vsd_0_0 (
         .clk_i,
         .step_size_i(step_size_d),

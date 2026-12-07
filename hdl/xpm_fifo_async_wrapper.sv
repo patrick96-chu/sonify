@@ -69,7 +69,7 @@ module xpm_fifo_async_wrapper #(
     ) xpm_fifo_async_inst (
         .sleep('0),
         .wr_clk(wr_clk_i),
-        .rst(r_rst_i),
+        .rst(wr_rst_i),
         .wr_rst_busy(wr_rst_busy_o),
         .wr_en(wr_en_i),
         .din(din_i),
