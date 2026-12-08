@@ -23,8 +23,7 @@ package definitions;
     localparam [23:0] SDID_B_ADDR_OFFSET = 24'h100000; // < 2**17 words
 
     // Animation constants
-    // localparam int H_CELLS = 320;
-    // localparam int V_CELLS = 180;
+    localparam int ANIMATION_STEPS = 128; // 129 unique frames total
 
     // JFA constants
     localparam int JFA_TABLE_SETS   = 512;
