@@ -187,7 +187,9 @@ module jfa_seed_table #(
 
         // if regular lookup, present data at output
         // if miss, just output invalid
-        lookup_data_o = hash_table_dout_q[47] ? hash_table_dout_q : cam_dout;
+        lookup_data_o = hash_table_dout_q[47] ? hash_table_dout_q :
+                        cam_dout[47] ? cam_dout :
+                        {56'b0, 16'hFFFF};
         // if (lookup_ing_q2) begin
         //     if (!(hash_table_dout_q[47] || cam_dout[47])) error_o = 1'b1;
         // end else begin
