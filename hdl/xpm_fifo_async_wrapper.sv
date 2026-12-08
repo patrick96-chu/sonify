@@ -96,3 +96,5 @@ module xpm_fifo_async_wrapper #(
     );
     // End of xpm_fifo_async_inst instantiation
 endmodule
+
+`default_nettype wire

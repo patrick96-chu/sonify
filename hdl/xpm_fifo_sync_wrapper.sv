@@ -122,3 +122,5 @@ module xpm_fifo_sync_wrapper #(
     end
     `endif
 endmodule
+
+`default_nettype wire
