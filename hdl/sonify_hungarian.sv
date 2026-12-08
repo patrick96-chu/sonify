@@ -150,7 +150,55 @@ module sonify_hungarian (
                         state_q <= SCAN_COL;
                     end
                 end
-                // todo: remaining states
+                UPDATE_DUAL: begin
+                    if (used_q[index_q]) begin
+                        u_q[owner_q[index_q]] <=
+                            u_q[owner_q[index_q]] + delta_q;
+                        v_q[index_q] <= v_q[index_q] - delta_q;
+                    end else if (index_q != 0) begin
+                        min_slack_q[index_q] <=
+                            min_slack_q[index_q] - delta_q;
+                    end
+                    if (index_q == 32) begin
+                        state_q <= CHOOSE_COL;
+                    end else begin
+                        index_q <= index_q + 1;
+                    end
+                end
+                CHOOSE_COL: begin
+                    current_col_q <= best_col_q;
+                    if (owner_q[best_col_q] == 0) begin
+                        state_q <= AUGMENT;
+                    end else begin
+                        state_q <= VISIT_COL;
+                    end
+                end
+                AUGMENT: begin
+                    owner_q[current_col_q] <=
+                        owner_q[way_q[current_col_q]];
+                    current_col_q <= way_q[current_col_q];
+                    if (way_q[current_col_q] == 0) begin
+                        state_q <= ROW_DONE;
+                    end
+                end
+                ROW_DONE: begin
+                    if (outer_row_q == 32) begin
+                        emit_col_q <= 1;
+                        state_q <= EMIT;
+                    end else begin
+                        outer_row_q <= outer_row_q + 1;
+                        state_q <= START_ROW;
+                    end
+                end
+                EMIT: begin
+                    if (valid_o && ready_i) begin
+                        if (emit_col_q == 32) begin
+                            state_q <= IDLE;
+                        end else begin
+                            emit_col_q <= emit_col_q + 1;
+                        end
+                    end
+                end
                 default: begin
                     state_q <= IDLE;
                 end
