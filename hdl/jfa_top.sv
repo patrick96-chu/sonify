@@ -20,9 +20,9 @@ module jfa_top
     input   wire        clk_i,
     input   wire        rst_i,
 
-    input   wire        new_tile_i,             // high when new tile present in prefetch fifo
-    input   wire [10:0] offset_x_i,
-    input   wire  [9:0] offset_y_i,
+    input   wire        new_tile_v_i,           // high when new tile present in prefetch fifo
+    input   wire [10:0] offset_x_i,             // coordinate of top left pixel in final 50x50 tile
+    input   wire  [9:0] offset_y_i,             // coordinate of top left pixel in final 50x50 tile
     output logic        new_tile_r_o,           // ready to prefetch -> input a new tile
 
     input   wire        prefetch_empty_i,
@@ -34,8 +34,10 @@ module jfa_top
     input   wire        miss_data_v_i,
     input   wire [54:0] miss_data_i,
 
+    input  logic        seed_word_empty_i,
     output logic        seed_word_v_o,
     output logic[127:0] seed_word_o,
+    input  logic        rgb_word_empty_i,
     output logic        rgb_word_v_o,
     output logic[127:0] rgb_word_o,
 
@@ -69,7 +71,7 @@ module jfa_top
     assign prefetch_seed_a  = prefetch_seed_r && (pf_state_q == PF_FILL) && !prefetch_empty_i;
     assign prefetch_rd_en_o = prefetch_seed_a;
     assign new_tile_r_o     = !rst_i && (pf_state_q == PF_IDLE) && !input_rst_busy;
-    assign new_tile_a       = new_tile_i && new_tile_r_o;
+    assign new_tile_a       = new_tile_v_i && new_tile_r_o;
     always_comb begin
         // error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
 
@@ -146,7 +148,7 @@ module jfa_top
                 .rst_i            (rst_i || (new_tile_a && !is_active)),
                 .ready_o          (table_ready[t]),
 
-                .prefetch_seed_v_i(prefetch_seed_a && !is_active),
+                .prefetch_seed_v_i(prefetch_seed_a && !is_active && (prefetch_dout_i != 16'hFFFF)),
                 .prefetch_seed_i  (prefetch_dout_i),
 
                 .miss_req_o       (miss_req[t]),
@@ -213,7 +215,7 @@ module jfa_top
     end
 
     logic prefetch_tile_a;
-    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q];
+    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
 
     logic doing_pass;
     logic error_underflow, error_input_size, error_inter_overflow;
