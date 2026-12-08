@@ -94,5 +94,4 @@ module xpm_fifo_sync_asym_wrapper #(
     assign rst_busy_o = wr_rst_busy || rd_rst_busy;
 endmodule
 
-
 `default_nettype wire
