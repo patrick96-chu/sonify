@@ -118,6 +118,38 @@ module sonify_hungarian (
                     scan_col_q <= 1;
                     state_q <= SCAN_COL;
                 end
+                SCAN_COL: begin
+                    if (used_q[scan_col_q]) begin
+                        state_q <= ADVANCE_SCAN;
+                    end else begin
+                        state_q <= READ_REQ;
+                    end
+                end
+                READ_REQ: begin
+                    state_q <= WAIT_COST;
+                end
+                WAIT_COST: begin
+                    if (rd_valid_i) begin
+                        if (reduced_cost < min_slack_q[scan_col_q]) begin
+                            min_slack_q[scan_col_q] <= reduced_cost;
+                            way_q[scan_col_q] <= current_col_q;
+                        end
+                        if (candidate_slack < delta_q) begin
+                            delta_q <= candidate_slack;
+                            best_col_q <= scan_col_q;
+                        end
+                        state_q <= ADVANCE_SCAN;
+                    end
+                end
+                ADVANCE_SCAN: begin
+                    if (scan_col_q == 32) begin
+                        index_q <= 0;
+                        state_q <= UPDATE_DUAL;
+                    end else begin
+                        scan_col_q <= scan_col_q + 1;
+                        state_q <= SCAN_COL;
+                    end
+                end
                 // todo: remaining states
                 default: begin
                     state_q <= IDLE;
