@@ -24,13 +24,18 @@ module jfa_seed_table #(
     input   wire        clk_i,
     input   wire        rst_i,                  // must be pulsed at least (SETS) # of cycle before beginning population.
     output logic        ready_o,                // ready to accept prefetch or lookup requests
+    output logic        idle_o,                 // no unfulfilled prefetch requests
 
     input   wire        prefetch_seed_v_i,
     input   wire [15:0] prefetch_seed_i,
 
-    output logic        miss_req_o,
+    output logic        miss_req_v_o,
+    output logic        miss_req_r_i,
     output logic [15:0] miss_seed_o,
+
     input   wire        miss_data_v_i,
+    output logic        miss_data_r_o,
+    input   wire [15:0] miss_data_seed_i,
     input   wire [54:0] miss_data_i,            // {RGB[54:31], Y[30:16], X[15:0]}
 
     input   wire        lookup_seed_v_i,
@@ -41,6 +46,7 @@ module jfa_seed_table #(
     output logic        error_o                 // illegal operations, unexpected states
 );
 
+// hash table banks
     logic [WAYS-1:0] rst_done;
     logic     [15:0] addra, addrb, addrb_q;
     logic [WAYS-1:0] wea;
@@ -63,6 +69,8 @@ module jfa_seed_table #(
         end
     endgenerate
 
+
+// CAM
     logic [15:0] cam_addr;
     logic        cam_wen;
     logic [71:0] cam_dout;
@@ -81,6 +89,35 @@ module jfa_seed_table #(
         .error_o(cam_error)
     );
 
+
+// Miss table
+    logic        miss_table_lookup_hit;
+    logic        miss_table_insert_v;
+    logic [15:0] miss_table_insert_seed;
+    logic        miss_table_remove_v;
+    logic [15:0] miss_table_remove_seed;
+    logic miss_table_full, miss_table_empty;
+    jfa_miss_table miss_table (
+        .clk_i,
+        .rst_i,
+
+        .lookup_seed_i(prefetch_seed_i),
+        .lookup_hit_o (miss_table_lookup_hit),
+
+        .insert_v_i   (miss_table_insert_v),
+        .insert_seed_i(miss_table_insert_seed),
+
+        .remove_v_i   (miss_table_remove_v),
+        .remove_seed_i(miss_table_remove_seed),
+
+        .full_o (miss_table_full),
+        .empty_o(miss_table_empty)
+    );
+
+
+// main logic
+    typedef enum logic[3:0] {INIT, IDLE, PF_LOOKUP, PF_CHECK, PF_REQ, FILL_LOOKUP, FILL_CHECK, FILL_WRIE} seed_table_s;
+    seed_table_s   state_q, state_d;
     logic          busy_q, busy_d;
     logic          read_ing_q, read_ing_d;
     logic   [71:0] hash_table_dout_q, hash_table_dout_d;
@@ -167,18 +204,18 @@ module jfa_seed_table #(
             end
         end
 
-        // read 2: result for hash table & cam present on respective dout_q
+        // read 2: result for hash table, cam present on respective dout_q, miss_table on lookup_hit
         // if prefetching, send miss request
-        miss_req_o = '0;
+        miss_req_v_o = '0;
         miss_seed_o = miss_addr_q;
         miss_ing_d = miss_ing_q;
         if (prefetch_ing_q2) begin
-            if (!(hash_table_dout_q[47] || cam_dout[47])) begin
+            if (!(hash_table_dout_q[47] || cam_dout[47] || miss_table_lookup_hit)) begin
                 if (miss_bank_q == ((WAYS+1)'(1) << WAYS) && cam_full) begin
                     overflow_d = 1'b1;
                     busy_d = '0;
                 end else begin
-                    miss_req_o = 1'b1;
+                    miss_req_v_o = 1'b1;
                     miss_ing_d = 1'b1;
                 end
             end else begin
