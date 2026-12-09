@@ -4,20 +4,20 @@
 `default_nettype none
 
 module sonify_hungarian (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic valid_i,
-    output logic ready_o,
-    output logic rd_en_o,
-    output logic [4:0] rd_row_o,
-    output logic [4:0] rd_col_o,
-    input  logic rd_valid_i,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        valid_i,
+    output logic        ready_o,
+    output logic        rd_en_o,
+    output logic [4:0]  rd_row_o,
+    output logic [4:0]  rd_col_o,
+    input  logic        rd_valid_i,
     input  logic [18:0] rd_cost_i,
-    input  logic ready_i,
-    output logic valid_o,
-    output logic [4:0] row_o,
-    output logic [4:0] col_o,
-    output logic last_o
+    input  logic        ready_i,
+    output logic        valid_o,
+    output logic [4:0]  row_o,
+    output logic [4:0]  col_o,
+    output logic        last_o
 );
     localparam logic signed [31:0] INF = 32'sh3fff_ffff;
     typedef enum logic [3:0] {
@@ -36,22 +36,22 @@ module sonify_hungarian (
         ROW_DONE,
         EMIT
     } state_t;
-    state_t state_q;
+    state_t             state_q;
     // internal indices are 1 through 32 and column 0 is the dummy starting column
-    logic signed [31:0] u_q [0:32];
-    logic signed [31:0] v_q [0:32];
+    logic signed [31:0] u_q         [0:32];
+    logic signed [31:0] v_q         [0:32];
     logic signed [31:0] min_slack_q [0:32];
     // an owner value of 0 means the column is free
-    logic [5:0] owner_q [0:32];
-    logic [5:0] way_q [0:32];
-    logic used_q [0:32];
-    logic [5:0] outer_row_q;
-    logic [5:0] current_col_q;
-    logic [5:0] active_row_q;
-    logic [5:0] scan_col_q;
-    logic [5:0] best_col_q;
-    logic [5:0] index_q;
-    logic [5:0] emit_col_q;
+    logic        [5:0]  owner_q     [0:32];
+    logic        [5:0]  way_q       [0:32];
+    logic               used_q      [0:32];
+    logic        [5:0]  outer_row_q;
+    logic        [5:0]  current_col_q;
+    logic        [5:0]  active_row_q;
+    logic        [5:0]  scan_col_q;
+    logic        [5:0]  best_col_q;
+    logic        [5:0]  index_q;
+    logic        [5:0]  emit_col_q;
     logic signed [31:0] delta_q;
     logic signed [31:0] reduced_cost;
     logic signed [31:0] candidate_slack;

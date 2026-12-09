@@ -4,22 +4,22 @@
 `default_nettype none
 
 module sonify_hungarian_search (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic valid_i,
-    output logic ready_o,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        valid_i,
+    output logic        ready_o,
     input  logic [31:0] iterations_i,
-    input  logic ready_i,
-    output logic valid_o,
+    input  logic        ready_i,
+    output logic        valid_o,
     output logic [31:0] batches_o,
-    output logic mem_req_valid_o,
-    input  logic mem_req_ready_i,
-    output logic mem_write_o,
-    output logic [1:0] mem_kind_o,
+    output logic        mem_req_valid_o,
+    input  logic        mem_req_ready_i,
+    output logic        mem_write_o,
+    output logic [1:0]  mem_kind_o,
     output logic [15:0] mem_index_o,
     output logic [23:0] mem_wdata_o,
-    input  logic mem_rsp_valid_i,
-    output logic mem_rsp_ready_o,
+    input  logic        mem_rsp_valid_i,
+    output logic        mem_rsp_ready_o,
     input  logic [23:0] mem_rdata_i
 );
     typedef enum logic [2:0] {
@@ -29,17 +29,17 @@ module sonify_hungarian_search (
         RUN,
         RESULT
     } state_t;
-    state_t state_q;
-    logic [15:0] init_index_q;
-    logic [31:0] limit_q;
-    logic [31:0] batches_q;
-    logic run_active, worker_rst;
-    logic ctrl_result_valid;
-    logic ctrl_mem_valid, ctrl_mem_ready, ctrl_mem_write;
-    logic [1:0] ctrl_mem_kind;
-    logic [15:0] ctrl_mem_index;
-    logic [23:0] ctrl_mem_wdata;
-    logic ctrl_mem_rsp_valid, ctrl_mem_rsp_ready;
+    state_t        state_q;
+    logic   [15:0] init_index_q;
+    logic   [31:0] limit_q;
+    logic   [31:0] batches_q;
+    logic          run_active, worker_rst;
+    logic          ctrl_result_valid;
+    logic          ctrl_mem_valid, ctrl_mem_ready, ctrl_mem_write;
+    logic   [1:0]  ctrl_mem_kind;
+    logic   [15:0] ctrl_mem_index;
+    logic   [23:0] ctrl_mem_wdata;
+    logic          ctrl_mem_rsp_valid, ctrl_mem_rsp_ready;
     assign ready_o = !rst_i && (state_q == IDLE);
     assign valid_o = !rst_i && (state_q == RESULT);
     assign batches_o = batches_q;
@@ -50,21 +50,21 @@ module sonify_hungarian_search (
     assign ctrl_mem_rsp_valid = run_active && mem_rsp_valid_i;
 
     sonify_hungarian_controller controller_inst (
-        .clk_i(clk_i),
-        .rst_i(worker_rst),
-        .valid_i(run_active),
-        .ready_o(),
-        .ready_i(run_active),
-        .valid_o(ctrl_result_valid),
-        .mem_req_valid_o(ctrl_mem_valid),
-        .mem_req_ready_i(ctrl_mem_ready),
-        .mem_write_o(ctrl_mem_write),
-        .mem_kind_o(ctrl_mem_kind),
-        .mem_index_o(ctrl_mem_index),
-        .mem_wdata_o(ctrl_mem_wdata),
-        .mem_rsp_valid_i(ctrl_mem_rsp_valid),
-        .mem_rsp_ready_o(ctrl_mem_rsp_ready),
-        .mem_rdata_i(mem_rdata_i)
+        .clk_i           (clk_i),
+        .rst_i           (worker_rst),
+        .valid_i         (run_active),
+        .ready_o         (),
+        .ready_i         (run_active),
+        .valid_o         (ctrl_result_valid),
+        .mem_req_valid_o (ctrl_mem_valid),
+        .mem_req_ready_i (ctrl_mem_ready),
+        .mem_write_o     (ctrl_mem_write),
+        .mem_kind_o      (ctrl_mem_kind),
+        .mem_index_o     (ctrl_mem_index),
+        .mem_wdata_o     (ctrl_mem_wdata),
+        .mem_rsp_valid_i (ctrl_mem_rsp_valid),
+        .mem_rsp_ready_o (ctrl_mem_rsp_ready),
+        .mem_rdata_i     (mem_rdata_i)
     );
 
     always_comb begin

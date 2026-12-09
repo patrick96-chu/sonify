@@ -8,7 +8,7 @@ module sonify_swap_decision (
     input  logic [18:0] cost_b_pb_i,
     input  logic [18:0] cost_a_pb_i,
     input  logic [18:0] cost_b_pa_i,
-    output logic swap_o
+    output logic        swap_o
 );
     logic [19:0] cost_before;
     logic [19:0] cost_after;

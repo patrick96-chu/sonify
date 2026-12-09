@@ -4,24 +4,24 @@
 `default_nettype none
 
 module sonify_swap_controller (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic valid_i,
-    output logic ready_o,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        valid_i,
+    output logic        ready_o,
     input  logic [15:0] id_a_i,
     input  logic [15:0] id_b_i,
-    input  logic ready_i,
-    output logic valid_o,
-    output logic swapped_o,
+    input  logic        ready_i,
+    output logic        valid_o,
+    output logic        swapped_o,
     // each read or write gets one response and only one request is outstanding
-    output logic mem_req_valid_o,
-    input  logic mem_req_ready_i,
-    output logic mem_write_o,
-    output logic [1:0] mem_kind_o,
+    output logic        mem_req_valid_o,
+    input  logic        mem_req_ready_i,
+    output logic        mem_write_o,
+    output logic [1:0]  mem_kind_o,
     output logic [15:0] mem_index_o,
     output logic [23:0] mem_wdata_o,
-    input  logic mem_rsp_valid_i,
-    output logic mem_rsp_ready_o,
+    input  logic        mem_rsp_valid_i,
+    output logic        mem_rsp_ready_o,
     input  logic [23:0] mem_rdata_i
 );
     localparam logic [1:0] MEM_PERM   = 0;
@@ -37,12 +37,12 @@ module sonify_swap_controller (
         WRITE_WAIT,
         RESULT
     } state_t;
-    state_t state_q;
-    logic [15:0] id_a_q, id_b_q, id_pa_q, id_pb_q;
-    logic [23:0] rgb_a_q, rgb_b_q, rgb_pa_q, rgb_pb_q;
-    logic [2:0] read_step_q;
-    logic write_second_q;
-    logic swapped_q;
+    state_t        state_q;
+    logic   [15:0] id_a_q, id_b_q, id_pa_q, id_pb_q;
+    logic   [23:0] rgb_a_q, rgb_b_q, rgb_pa_q, rgb_pb_q;
+    logic   [2:0]  read_step_q;
+    logic          write_second_q;
+    logic          swapped_q;
     assign ready_o = !rst_i && (state_q == IDLE);
     assign valid_o = !rst_i && (state_q == RESULT);
     assign swapped_o = swapped_q;
@@ -89,28 +89,28 @@ module sonify_swap_controller (
             endcase
         end
     end
-    logic eval_req_valid, eval_req_ready;
-    logic eval_rsp_valid, eval_rsp_ready;
-    logic eval_swap;
+    logic          eval_req_valid, eval_req_ready;
+    logic          eval_rsp_valid, eval_rsp_ready;
+    logic          eval_swap;
     assign eval_req_valid = !rst_i && (state_q == EVAL_REQ);
     assign eval_rsp_ready = !rst_i && (state_q == EVAL_WAIT);
 
     sonify_swap_evaluator evaluator_inst (
-        .clk_i(clk_i),
-        .rst_i(rst_i),
-        .valid_i(eval_req_valid),
-        .ready_o(eval_req_ready),
-        .id_a_i(id_a_q),
-        .id_b_i(id_b_q),
-        .id_pa_i(id_pa_q),
-        .id_pb_i(id_pb_q),
-        .rgb_a_i(rgb_a_q),
-        .rgb_b_i(rgb_b_q),
-        .rgb_pa_i(rgb_pa_q),
-        .rgb_pb_i(rgb_pb_q),
-        .ready_i(eval_rsp_ready),
-        .valid_o(eval_rsp_valid),
-        .swap_o(eval_swap)
+        .clk_i    (clk_i),
+        .rst_i    (rst_i),
+        .valid_i  (eval_req_valid),
+        .ready_o  (eval_req_ready),
+        .id_a_i   (id_a_q),
+        .id_b_i   (id_b_q),
+        .id_pa_i  (id_pa_q),
+        .id_pb_i  (id_pb_q),
+        .rgb_a_i  (rgb_a_q),
+        .rgb_b_i  (rgb_b_q),
+        .rgb_pa_i (rgb_pa_q),
+        .rgb_pb_i (rgb_pb_q),
+        .ready_i  (eval_rsp_ready),
+        .valid_o  (eval_rsp_valid),
+        .swap_o   (eval_swap)
     );
 
     always_ff @(posedge clk_i) begin

@@ -4,9 +4,9 @@
 `default_nettype none
 
 module sonify_lfsr (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic advance_i,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        advance_i,
     output logic [16:0] random_o
 );
     logic [32:0] state_q;
