@@ -83,6 +83,7 @@ module animation_top
             s_jfa_seed_table_overflow_o <= s_jfa_seed_table_overflow_o || jfa_seed_table_overflow;
         end
     end
+
 // fifo_overflow/underflow (LED debugging help)
     logic s_fifo_overflow_q, s_fifo_underflow_q, m_s_fifo_overflow, m_s_fifo_underflow;
     logic m_fifo_overflow_q, m_fifo_underflow_q;
@@ -327,14 +328,14 @@ module animation_top
         .empty      (destid_r_empty),
         .rd_en      (destid_r_rd_en),
 
-        .d_in       (intpol_w_d_in),
+        .d_in       (intpol_w_din),
         .wr_en      (intpol_w_wr_en),
         .full       (intpol_w_full)
     );
 
     logic      m_intpol_w_rst_busy;
     logic        intpol_w_wr_en;
-    logic [63:0] intpol_w_din;
+    logic [31:0] intpol_w_din;
     logic        intpol_w_rd_en;
     logic [63:0] intpol_w_dout;
     logic        intpol_w_full;
@@ -342,14 +343,14 @@ module animation_top
     logic        intpol_w_overflow;
     logic        intpol_w_underflow;
     xpm_fifo_sync_asym_wrapper #(
-        .WR_DEPTH(512),
-        .WR_WIDTH(64),
+        .WR_DEPTH(1024),
+        .WR_WIDTH(32),
         .RD_WIDTH(64),
 
         .PROG_EMPTY_EN    (0),
         // .PROG_EMPTY_THRESH(),
         .PROG_FULL_EN     (1),
-        .PROG_FULL_THRESH (320)
+        .PROG_FULL_THRESH (640)
     ) intpol_w_fifo (
         .clk_i       (m_clk_i),
         .rst_i       (m_rst_i),
