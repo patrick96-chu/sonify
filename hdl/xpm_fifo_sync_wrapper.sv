@@ -2,7 +2,7 @@
 
 XPM_FIFO_SYNC wrapper, including simulation version.
 To be used for JFA post-prefetch FIFO and inter-pass FIFO
-Always read latency 1, no advanced features, equal WR-RD widths.
+Always read latency 1, equal WR-RD widths.
 
 */
 
@@ -25,7 +25,10 @@ module xpm_fifo_sync_wrapper #(
     output logic [WIDTH-1:0] dout_o,
 
     output logic             full_o,
-    output logic             empty_o
+    output logic             empty_o,
+
+    output logic             overflow_o,
+    output logic             underflow_o
 );
 
     localparam LOG_DEPTH = $clog2(DEPTH);
@@ -48,8 +51,8 @@ module xpm_fifo_sync_wrapper #(
         .RD_DATA_COUNT_WIDTH(LOG_DEPTH + 1),
         .READ_DATA_WIDTH(WIDTH),
         .READ_MODE("std"),
-        .SIM_ASSERT_CHK(0),
-        .USE_ADV_FEATURES("0000"),
+        .SIM_ASSERT_CHK(1),
+        .USE_ADV_FEATURES("0101"),
         .WAKEUP_TIME(0),
         .WRITE_DATA_WIDTH(WIDTH),
         .WR_DATA_COUNT_WIDTH(LOG_DEPTH + 1)
@@ -64,7 +67,7 @@ module xpm_fifo_sync_wrapper #(
         .full(full_o),
         .almost_full(),
         .prog_full(),
-        .overflow(),
+        .overflow(overflow_o),
         .wr_data_count(),
         .rd_rst_busy(rd_rst_busy),
         .rd_en(rd_en_i),
@@ -73,7 +76,7 @@ module xpm_fifo_sync_wrapper #(
         .empty(empty_o),
         .almost_empty(),
         .prog_empty(),
-        .underflow(),
+        .underflow(underflow_o),
         .rd_data_count(),
         .injectsbiterr('0),
         .injectdbiterr('0),
@@ -98,8 +101,14 @@ module xpm_fifo_sync_wrapper #(
             raddr_q     <= '0;
 
             dout_o      <= '0;
+
+            overflow_o  <= '0;
+            underflow_o <= '0;
         end else begin
             rst_busy_o  <= '0;
+
+            overflow_o  <= wr_en_i && full_o;
+            underflow_o <= rd_en_i && empty_o;
 
             if (do_write) begin
                 waddr_q <= waddr_q + (LOG_DEPTH+1)'(1);
@@ -122,3 +131,5 @@ module xpm_fifo_sync_wrapper #(
     end
     `endif
 endmodule
+
+`default_nettype wire

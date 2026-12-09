@@ -20,9 +20,9 @@ module jfa_top
     input   wire        clk_i,
     input   wire        rst_i,
 
-    input   wire        new_tile_i,             // high when new tile present in prefetch fifo
-    input   wire [10:0] offset_x_i,
-    input   wire  [9:0] offset_y_i,
+    input   wire        new_tile_v_i,           // high when new tile present in prefetch fifo
+    input   wire [10:0] offset_x_i,             // coordinate of top left pixel in final 50x50 tile
+    input   wire  [9:0] offset_y_i,             // coordinate of top left pixel in final 50x50 tile
     output logic        new_tile_r_o,           // ready to prefetch -> input a new tile
 
     input   wire        prefetch_empty_i,
@@ -34,12 +34,17 @@ module jfa_top
     input   wire        miss_data_v_i,
     input   wire [54:0] miss_data_i,
 
+    input  logic        seed_word_empty_i,
     output logic        seed_word_v_o,
     output logic[127:0] seed_word_o,
+
+    input  logic        rgb_word_empty_i,
     output logic        rgb_word_v_o,
     output logic[127:0] rgb_word_o,
 
     output logic        overflow_o,
+    output logic        fifo_overflow_o,
+    output logic        fifo_underflow_o,
     output logic        error_o
 );
 
@@ -56,22 +61,27 @@ module jfa_top
         if (rst_i) begin
             pf_cnt_q    <= '0;
             pf_state_q  <= PF_IDLE;
+
+            last_prefetch_seed_q <= 16'hFFFF;
         end else begin
             pf_cnt_q    <= pf_cnt_d;
             pf_state_q  <= pf_state_d;
+
+            last_prefetch_seed_q <= new_tile_a ? 16'hFFFF : (prefetch_seed_a ? prefetch_dout_i : last_prefetch_seed_q);
         end
     end
 
-    // logic error_prefetch_underflow;
+    logic prefetch_need;
     logic prefetch_seed_r, prefetch_seed_a;
     logic new_tile_a;
-    assign prefetch_seed_r  = !rst_i && table_ready[~active_table_q] && !input_full && !input_rst_busy;
+    logic [15:0] last_prefetch_seed_q;
+    assign prefetch_need    = (prefetch_dout_i != 16'hFFFF) && (last_prefetch_seed_q != prefetch_dout_i);
+    assign prefetch_seed_r  = !rst_i && (!prefetch_need || table_ready[~active_table_q]) && !input_full && !input_rst_busy;
     assign prefetch_seed_a  = prefetch_seed_r && (pf_state_q == PF_FILL) && !prefetch_empty_i;
     assign prefetch_rd_en_o = prefetch_seed_a;
     assign new_tile_r_o     = !rst_i && (pf_state_q == PF_IDLE) && !input_rst_busy;
-    assign new_tile_a       = new_tile_i && new_tile_r_o;
+    assign new_tile_a       = new_tile_v_i && new_tile_r_o;
     always_comb begin
-        // error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
 
         pf_cnt_d    = pf_cnt_q;
         pf_state_d  = pf_state_q;
@@ -101,6 +111,7 @@ module jfa_top
     logic        input_rd_en;
     logic [15:0] input_dout;
     logic        input_full, input_empty;
+    logic        input_overflow, input_underflow;
     xpm_fifo_sync_wrapper #(
         .DEPTH(4096),
         .WIDTH(16)
@@ -115,7 +126,10 @@ module jfa_top
         .dout_o    (input_dout),
 
         .full_o    (input_full),
-        .empty_o   (input_empty)
+        .empty_o   (input_empty),
+
+        .overflow_o (input_overflow),
+        .underflow_o(input_underflow)
     );
 
 
@@ -146,7 +160,7 @@ module jfa_top
                 .rst_i            (rst_i || (new_tile_a && !is_active)),
                 .ready_o          (table_ready[t]),
 
-                .prefetch_seed_v_i(prefetch_seed_a && !is_active),
+                .prefetch_seed_v_i(prefetch_seed_a && !is_active && prefetch_need),
                 .prefetch_seed_i  (prefetch_dout_i),
 
                 .miss_req_o       (miss_req[t]),
@@ -213,7 +227,7 @@ module jfa_top
     end
 
     logic prefetch_tile_a;
-    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q];
+    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
 
     logic doing_pass;
     logic error_underflow, error_input_size, error_inter_overflow;
@@ -424,6 +438,7 @@ module jfa_top
     logic        inter_rd_en;
     logic [15:0] inter_dout;
     logic        inter_full, inter_empty;
+    logic        inter_overflow, inter_underflow;
     xpm_fifo_sync_wrapper #(
         .DEPTH(4096),
         .WIDTH(16)
@@ -438,7 +453,10 @@ module jfa_top
         .dout_o    (inter_dout),
 
         .full_o    (inter_full),
-        .empty_o   (inter_empty)
+        .empty_o   (inter_empty),
+
+        .overflow_o (inter_overflow),
+        .underflow_o(inter_underflow)
     );
 
 
@@ -474,6 +492,9 @@ module jfa_top
         if (rst_i) error_o <= '0;
         else error_o <= error_o || (|table_error) || error_underflow || error_input_size || error_inter_overflow;
     end
+
+    assign fifo_overflow_o = input_overflow || inter_overflow;
+    assign fifo_underflow_o = input_underflow || inter_underflow;
 endmodule
 
 `default_nettype wire

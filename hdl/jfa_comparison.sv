@@ -22,7 +22,7 @@ module jfa_comparison #(
 
 );
 
-    logic candidates_v_q;
+    logic candidates_v_q, candidates_v_q2;
 
     // stage 1: distance calculation
     logic [33:0] distances_q [8:0];
@@ -44,25 +44,45 @@ module jfa_comparison #(
         end
     endgenerate
 
-    // stage 2: selection
-    // TODO: may fail timing
+    // stage 2: selection among blocks of 3
+    logic [15:0] block_best_seed_q [2:0], block_best_seed_d [2:0];
+    logic [33:0] block_best_dist_q [2:0], block_best_dist_d [2:0];
+    always_comb begin
+        for (int b = 0; b < 3; b++) begin
+            block_best_seed_d[b] = seeds_q[3*b];
+            block_best_dist_d[b] = distances_q[3*b];
+
+            for (int i = 1; i < 3; i++) begin
+                if (distances_q[3*b+i] < block_best_dist_d[b]) begin
+                    block_best_dist_d[b] = distances_q[3*b+i];
+                    block_best_seed_d[b] = seeds_q[3*b+i];
+                end
+            end
+        end
+    end
+
+    // stage 3: selection global
     logic [15:0] best_seed_q, best_seed_d;
     logic [33:0] best_dist_q, best_dist_d;
     always_comb begin
-        best_seed_d = seeds_q[0];
-        best_dist_d = distances_q[0];
+        best_seed_d = block_best_seed_q[0];
+        best_dist_d = block_best_dist_q[0];
 
-        for (int i = 1; i < 9; i++) begin
-            if (distances_q[i] < best_dist_d) begin
-                best_dist_d = distances_q[i];
-                best_seed_d = seeds_q[i];
+        for (int i = 1; i < 3; i++) begin
+            if (block_best_dist_q[i] < best_dist_d) begin
+                best_dist_d = block_best_dist_q[i];
+                best_seed_d = block_best_seed_q[i];
             end
         end
     end
 
     always_ff @(posedge clk_i) begin
-        candidates_v_q <= candidates_v_i;
-        best_seed_v_o <= candidates_v_q;
-        best_seed_o <= best_seed_d;
+        block_best_seed_q <= block_best_seed_d;
+        block_best_dist_q <= block_best_dist_d;
+
+        candidates_v_q    <= candidates_v_i;
+        candidates_v_q2   <= candidates_v_q;
+        best_seed_v_o     <= candidates_v_q2;
+        best_seed_o       <= best_seed_d;
     end
 endmodule

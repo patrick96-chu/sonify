@@ -13,6 +13,7 @@ import definitions::*; right after first line of module declaration, before pare
 `define DEFINITIONS
 // `define SYNTH
 
+/* verilator lint_off UNUSEDPARAM */
 package definitions;
     // DRAM address offsets
     localparam [23:0] SDDATA_ADDR_OFFSET = 24'h000000; // < 2**15 words
@@ -23,8 +24,7 @@ package definitions;
     localparam [23:0] SDID_B_ADDR_OFFSET = 24'h100000; // < 2**17 words
 
     // Animation constants
-    // localparam int H_CELLS = 320;
-    // localparam int V_CELLS = 180;
+    localparam int ANIMATION_STEPS = 128; // 129 unique frames total
 
     // JFA constants
     localparam int JFA_TABLE_SETS   = 512;
@@ -34,5 +34,5 @@ package definitions;
     localparam int JFA_DATA_WIDTH   = 48;
 
 endpackage
-
+/* verilator lint_on UNUSEDPARAM */
 `endif
