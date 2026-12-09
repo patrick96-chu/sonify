@@ -61,22 +61,27 @@ module jfa_top
         if (rst_i) begin
             pf_cnt_q    <= '0;
             pf_state_q  <= PF_IDLE;
+
+            last_prefetch_seed_q <= 16'hFFFF;
         end else begin
             pf_cnt_q    <= pf_cnt_d;
             pf_state_q  <= pf_state_d;
+
+            last_prefetch_seed_q <= new_tile_a ? 16'hFFFF : (prefetch_seed_a ? prefetch_dout_i : last_prefetch_seed_q);
         end
     end
 
-    // logic error_prefetch_underflow;
+    logic prefetch_need;
     logic prefetch_seed_r, prefetch_seed_a;
     logic new_tile_a;
-    assign prefetch_seed_r  = !rst_i && table_ready[~active_table_q] && !input_full && !input_rst_busy;
+    logic [15:0] last_prefetch_seed_q;
+    assign prefetch_need    = (prefetch_dout_i != 16'hFFFF) && (last_prefetch_seed_q != prefetch_dout_i);
+    assign prefetch_seed_r  = !rst_i && (!prefetch_need || table_ready[~active_table_q]) && !input_full && !input_rst_busy;
     assign prefetch_seed_a  = prefetch_seed_r && (pf_state_q == PF_FILL) && !prefetch_empty_i;
     assign prefetch_rd_en_o = prefetch_seed_a;
     assign new_tile_r_o     = !rst_i && (pf_state_q == PF_IDLE) && !input_rst_busy;
     assign new_tile_a       = new_tile_v_i && new_tile_r_o;
     always_comb begin
-        // error_prefetch_underflow = (pf_state_q == PF_FILL) && prefetch_empty_i;
 
         pf_cnt_d    = pf_cnt_q;
         pf_state_d  = pf_state_q;
@@ -155,7 +160,7 @@ module jfa_top
                 .rst_i            (rst_i || (new_tile_a && !is_active)),
                 .ready_o          (table_ready[t]),
 
-                .prefetch_seed_v_i(prefetch_seed_a && !is_active && (prefetch_dout_i != 16'hFFFF)),
+                .prefetch_seed_v_i(prefetch_seed_a && !is_active && prefetch_need),
                 .prefetch_seed_i  (prefetch_dout_i),
 
                 .miss_req_o       (miss_req[t]),

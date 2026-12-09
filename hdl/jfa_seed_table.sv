@@ -10,6 +10,7 @@ Overflows / Tile, Mean: 0.03028846153846154
 Overflows / Tile, Max : 5
 Overflows / Tile, Mean of Max across frames: 2.2109375
 
+TODO: probably cannot hit 30 fps unless allow multiple missing seed requests in parallel
 */
 
 `timescale 1ns / 1ps

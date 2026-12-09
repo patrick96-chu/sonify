@@ -74,7 +74,7 @@ async def gen_waveform(dut):
 
     await FallingEdge(dut.clk_i)
     dut.rst_i.value = 1
-    dut.new_tile_i.value = 0
+    dut.new_tile_v_i.value = 0
     dut.prefetch_empty_i.value = 1
     dut.miss_data_v_i.value = 0
 
@@ -86,7 +86,7 @@ async def gen_waveform(dut):
     for t, tile in enumerate(prefetch_tiles):
         # accept new tile
         await FallingEdge(dut.clk_i)
-        dut.new_tile_i.value = 1
+        dut.new_tile_v_i.value = 1
         dut.offset_x_i.value = 50 * t
         dut.offset_y_i.value = 0
 
@@ -97,7 +97,7 @@ async def gen_waveform(dut):
             if accepted:
                 break
 
-        dut.new_tile_i.value = 0
+        dut.new_tile_v_i.value = 0
 
         # present prefetch seed 1
         await FallingEdge(dut.clk_i)
@@ -150,7 +150,7 @@ async def test_tile_correctness(dut):
 
     await FallingEdge(dut.clk_i)
     dut.rst_i.value = 1
-    dut.new_tile_i.value = 0
+    dut.new_tile_v_i.value = 0
     dut.prefetch_empty_i.value = 1
     dut.miss_data_v_i.value = 0
 
@@ -162,7 +162,7 @@ async def test_tile_correctness(dut):
 
     # accept new tile
     await FallingEdge(dut.clk_i)
-    dut.new_tile_i.value = 1
+    dut.new_tile_v_i.value = 1
     dut.offset_x_i.value = 0
     dut.offset_y_i.value = 0
 
@@ -173,7 +173,7 @@ async def test_tile_correctness(dut):
         if accepted:
             break
 
-    dut.new_tile_i.value = 0
+    dut.new_tile_v_i.value = 0
 
     # present prefetch seed 1
     await FallingEdge(dut.clk_i)

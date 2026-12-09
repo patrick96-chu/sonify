@@ -13,6 +13,7 @@ import definitions::*; right after first line of module declaration, before pare
 `define DEFINITIONS
 // `define SYNTH
 
+/* verilator lint_off UNUSEDPARAM */
 package definitions;
     // DRAM address offsets
     localparam [23:0] SDDATA_ADDR_OFFSET = 24'h000000; // < 2**15 words
@@ -33,5 +34,5 @@ package definitions;
     localparam int JFA_DATA_WIDTH   = 48;
 
 endpackage
-
+/* verilator lint_on UNUSEDPARAM */
 `endif
