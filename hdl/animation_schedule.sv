@@ -16,13 +16,14 @@ module animation_schedule
 (
     input   wire        clk_i,
     input   wire        rst_i,
+    input   wire        fifo_rst_busy_i,
 
     input   wire        animation_display_input_i,      // hold high to allow hdmi reads without advancing frames
     input   wire        animation_start_i,              // pulse to begin full animation
 
-    output logic        animation_restart_o,            // reset for interpolator
     output logic        display_valid_o,                // exists at least a valid framebuffer to read from
-    output logic        animation_new_frame_o,
+    output logic        animation_restart_o,            // reset for interpolator
+    output logic        animation_new_frame_o,          // advance interpolator
 
     output logic        memreq_en_o,
     output logic        memreq_we_o,
@@ -512,7 +513,7 @@ module animation_schedule
 
         case (frame_state_q)
             FRAME_IDLE: begin
-                if (animation_start_q) begin
+                if (animation_start_q && !fifo_rst_busy_i) begin
                     animation_start_d = '0;
                     animation_restart_o = 1'b1;
                     first_frame_d = 1'b1;
@@ -553,7 +554,7 @@ module animation_schedule
 
             FRAME_READY: begin
                 if (!busy_q && (pixrgb_r_brst_cnt_q == 10'd720 || first_animation_q)) begin
-                    if (animation_start_q) begin
+                    if (animation_start_q && !fifo_rst_busy_i) begin
                         animation_start_d = '0;
                         animation_restart_o = 1'b1;
                         first_frame_d = 1'b1;
