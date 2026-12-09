@@ -62,7 +62,7 @@ def sim_jfa_comparison():
 
 def sim_jfa_seed_table():
     def source_func(hdl_dir):
-        return [hdl_dir / "jfa_seed_table.sv"]
+        return list(hdl_dir.glob("jfa*.sv"))
 
     hdl_toplevel = "jfa_seed_table"
     test_module = "sim_jfa_seed_table"
@@ -82,6 +82,16 @@ def sim_jfa_top():
 
     sim_runner(source_func, hdl_toplevel, test_module, parameters)
 
+def sim_animation_schedule():
+    def source_func(hdl_dir):
+        sources = [ hdl_dir / f for f in ["animation_schedule.sv", "definitions.sv"]]
+        return sources
+
+    hdl_toplevel = "animation_schedule"
+    test_module = "sim_animation_schedule"
+    parameters = {}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
 if __name__ == "__main__":
     modules = {
         name[4:]: func
