@@ -23,7 +23,7 @@ WAYS = 4
 CAM_SIZE = 16
 
 @njit(cache=True)
-def tile_step(tile_in: np.ndarray, tile_origin: tuple, seed_loc: dict, step_size: int):
+def tile_step(tile_in: np.ndarray, tile_origin: tuple, seed_loc: np.ndarray, step_size: int):
     seeds_seen = [set(np.empty(0, dtype=np.int32)) for _ in range(SETS)]
     overflow_cam = set(np.empty(0, dtype=np.int32))
     height, width = tile_in.shape
