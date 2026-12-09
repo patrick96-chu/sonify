@@ -37,11 +37,14 @@ module jfa_top
     input  logic        seed_word_empty_i,
     output logic        seed_word_v_o,
     output logic[127:0] seed_word_o,
+
     input  logic        rgb_word_empty_i,
     output logic        rgb_word_v_o,
     output logic[127:0] rgb_word_o,
 
     output logic        overflow_o,
+    output logic        fifo_overflow_o,
+    output logic        fifo_underflow_o,
     output logic        error_o
 );
 
@@ -103,6 +106,7 @@ module jfa_top
     logic        input_rd_en;
     logic [15:0] input_dout;
     logic        input_full, input_empty;
+    logic        input_overflow, input_underflow;
     xpm_fifo_sync_wrapper #(
         .DEPTH(4096),
         .WIDTH(16)
@@ -117,7 +121,10 @@ module jfa_top
         .dout_o    (input_dout),
 
         .full_o    (input_full),
-        .empty_o   (input_empty)
+        .empty_o   (input_empty),
+
+        .overflow_o (input_overflow),
+        .underflow_o(input_underflow)
     );
 
 
@@ -426,6 +433,7 @@ module jfa_top
     logic        inter_rd_en;
     logic [15:0] inter_dout;
     logic        inter_full, inter_empty;
+    logic        inter_overflow, inter_underflow;
     xpm_fifo_sync_wrapper #(
         .DEPTH(4096),
         .WIDTH(16)
@@ -440,7 +448,10 @@ module jfa_top
         .dout_o    (inter_dout),
 
         .full_o    (inter_full),
-        .empty_o   (inter_empty)
+        .empty_o   (inter_empty),
+
+        .overflow_o (inter_overflow),
+        .underflow_o(inter_underflow)
     );
 
 
@@ -476,6 +487,9 @@ module jfa_top
         if (rst_i) error_o <= '0;
         else error_o <= error_o || (|table_error) || error_underflow || error_input_size || error_inter_overflow;
     end
+
+    assign fifo_overflow_o = input_overflow || inter_overflow;
+    assign fifo_underflow_o = input_underflow || inter_underflow;
 endmodule
 
 `default_nettype wire

@@ -35,7 +35,10 @@ module xpm_fifo_async_wrapper #(
     output logic                empty_o,
 
     output logic                prog_full_o,
-    output logic                prog_empty_o
+    output logic                prog_empty_o,
+
+    output logic                overflow_o,
+    output logic                underflow_o
 );
 
     localparam LOG_WR_DEPTH = $clog2(WR_DEPTH);
@@ -61,8 +64,8 @@ module xpm_fifo_async_wrapper #(
         .READ_DATA_WIDTH(RD_WIDTH),
         .READ_MODE("fwft"),
         .RELATED_CLOCKS(0),
-        .SIM_ASSERT_CHK(0),
-        .USE_ADV_FEATURES({"0", PROG_EMPTY_EN ? "2" : "0", "0", PROG_FULL_EN ? "2" : "0"}),
+        .SIM_ASSERT_CHK(1),
+        .USE_ADV_FEATURES({"0", PROG_EMPTY_EN ? "3" : "1", "0", PROG_FULL_EN ? "3" : "1"}),
         .WAKEUP_TIME(0),
         .WRITE_DATA_WIDTH(WR_WIDTH),
         .WR_DATA_COUNT_WIDTH(LOG_WR_DEPTH + 1)
@@ -77,7 +80,7 @@ module xpm_fifo_async_wrapper #(
         .full(full_o),
         .prog_full(prog_full_o),
         .almost_full(),
-        .overflow(),
+        .overflow(overflow_o),
         .wr_data_count(),
         .rd_clk(rd_clk_i),
         .rd_rst_busy(rd_rst_busy_o),
@@ -87,7 +90,7 @@ module xpm_fifo_async_wrapper #(
         .empty(empty_o),
         .prog_empty(prog_empty_o),
         .almost_empty(),
-        .underflow(),
+        .underflow(underflow_o),
         .rd_data_count(),
         .injectsbiterr('0),
         .injectdbiterr('0),
@@ -98,3 +101,38 @@ module xpm_fifo_async_wrapper #(
 endmodule
 
 `default_nettype wire
+
+// instantiation template
+/*
+    xpm_fifo_async_wrapper #(
+        .WR_DEPTH(),
+        .WR_WIDTH(),
+        .RD_WIDTH(),
+
+        .PROG_EMPTY_EN    (),
+        .PROG_EMPTY_THRESH(),
+        .PROG_FULL_EN     (),
+        .PROG_FULL_THRESH ()
+    ) [NAME] (
+        .wr_clk_i     (),
+        .wr_rst_i     (),
+        .wr_rst_busy_o(),
+
+        .rd_clk_i     (),
+        .rd_rst_busy_o(),
+
+        .wr_en_i      (),
+        .din_i        (),
+        .rd_en_i      (),
+        .dout_o       (),
+
+        .full_o       (),
+        .empty_o      (),
+
+        .prog_full_o  (),
+        .prog_empty_o (),
+
+        .overflow_o  (),
+        .underflow_o ()
+    );
+*/
