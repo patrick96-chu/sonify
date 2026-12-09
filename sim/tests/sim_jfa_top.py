@@ -77,6 +77,8 @@ async def gen_waveform(dut):
     dut.new_tile_v_i.value = 0
     dut.prefetch_empty_i.value = 1
     dut.miss_data_v_i.value = 0
+    dut.seed_word_empty_i.value = 1
+    dut.rgb_word_empty_i.value = 1
 
     await FallingEdge(dut.clk_i)
     dut.rst_i.value = 0
@@ -153,6 +155,8 @@ async def test_tile_correctness(dut):
     dut.new_tile_v_i.value = 0
     dut.prefetch_empty_i.value = 1
     dut.miss_data_v_i.value = 0
+    dut.seed_word_empty_i.value = 1
+    dut.rgb_word_empty_i.value = 1
 
     await FallingEdge(dut.clk_i)
     dut.rst_i.value = 0
