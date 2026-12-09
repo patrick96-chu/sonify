@@ -77,3 +77,20 @@ module xpm_cdc_handshake_wrapper #(
 endmodule
 
 `default_nettype wire
+
+// instantiation template
+/*
+    xpm_cdc_handshake_wrapper #(
+        .WIDTH()
+    ) [NAME] (
+        .src_clk_i   (),
+        .src_rst_i   (),
+        .src_data_v_i(),
+        .src_data_i  (),
+        .src_error_o (),
+
+        .dst_clk_i   (),
+        .dst_data_v_o(),
+        .dst_data_o  ()
+    );
+*/
