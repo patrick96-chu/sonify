@@ -49,11 +49,13 @@ module jfa_seed_cam #(
 
     logic lookup_hit;
     logic [71:0] dout_d;
+
+    assign full_o = count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
+
     always_comb begin
         error_o = '0;
 
         mem_d = mem_q;
-        full_o = count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
         dout_d = '0;
 
         // lookup
