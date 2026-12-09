@@ -4,10 +4,10 @@
 `default_nettype none
 
 module sonify_pair_sampler (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic ready_i,
-    output logic valid_o,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        ready_i,
+    output logic        valid_o,
     output logic [15:0] id_a_o,
     output logic [15:0] id_b_o
 );
@@ -16,17 +16,17 @@ module sonify_pair_sampler (
         GET_B,
         HOLD_PAIR
     } state_t;
-    state_t state_q;
-    logic [15:0] sample_id;
-    logic sample_valid;
-    logic sample_ready;
+    state_t        state_q;
+    logic   [15:0] sample_id;
+    logic          sample_valid;
+    logic          sample_ready;
 
     sonify_pixel_sampler pixel_sampler_inst (
-        .clk_i(clk_i),
-        .rst_i(rst_i),
-        .ready_i(sample_ready),
-        .valid_o(sample_valid),
-        .pixel_id_o(sample_id)
+        .clk_i      (clk_i),
+        .rst_i      (rst_i),
+        .ready_i    (sample_ready),
+        .valid_o    (sample_valid),
+        .pixel_id_o (sample_id)
     );
     assign sample_ready = !rst_i &&
                           ((state_q == GET_A) || (state_q == GET_B));

@@ -4,37 +4,37 @@
 `default_nettype none
 
 module sonify_batch_sampler (
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic ready_i,
-    output logic valid_o,
+    input  logic        clk_i,
+    input  logic        rst_i,
+    input  logic        ready_i,
+    output logic        valid_o,
     output logic [15:0] pixel_id_o,
-    output logic last_o
+    output logic        last_o
 );
     typedef enum logic [1:0] {
         FETCH,
         CHECK,
         HOLD
     } state_t;
-    state_t state_q;
-    logic [15:0] accepted_ids_q [0:31];
-    logic [15:0] candidate_q;
-    logic [4:0] count_q;
-    logic [4:0] scan_q;
-    logic sample_valid;
-    logic sample_ready;
-    logic [15:0] sample_id;
+    state_t        state_q;
+    logic   [15:0] accepted_ids_q [0:31];
+    logic   [15:0] candidate_q;
+    logic   [4:0]  count_q;
+    logic   [4:0]  scan_q;
+    logic          sample_valid;
+    logic          sample_ready;
+    logic   [15:0] sample_id;
     assign sample_ready = !rst_i && (state_q == FETCH);
     assign valid_o = !rst_i && (state_q == HOLD);
     assign pixel_id_o = candidate_q;
     assign last_o = valid_o && (count_q == 31);
 
     sonify_pixel_sampler sampler (
-        .clk_i(clk_i),
-        .rst_i(rst_i),
-        .ready_i(sample_ready),
-        .valid_o(sample_valid),
-        .pixel_id_o(sample_id)
+        .clk_i      (clk_i),
+        .rst_i      (rst_i),
+        .ready_i    (sample_ready),
+        .valid_o    (sample_valid),
+        .pixel_id_o (sample_id)
     );
 
     always_ff @(posedge clk_i) begin
