@@ -86,7 +86,112 @@ module sonify_hungarian_controller (
         .dst_id_o(batch_dst_id),
         .last_o(batch_last)
     );
-    // todo: memory request routing, state machine
+
+    always_comb begin
+        mem_write_o = 1'b0;
+        mem_kind_o = MEM_PERM;
+        mem_index_o = src_id_q;
+        mem_wdata_o = 0;
+        if (state_q == WRITE_REQ) begin
+            mem_write_o = 1'b1;
+            mem_index_o = write_src_q;
+            mem_wdata_o = {8'd0, write_dst_q};
+        end else begin
+            case (read_step_q)
+                1: begin
+                    mem_kind_o = MEM_SOURCE;
+                end
+                2: begin
+                    mem_kind_o = MEM_TARGET;
+                    mem_index_o = dst_id_q;
+                end
+                default: begin end
+            endcase
+        end
+    end
+
+    always_ff @(posedge clk_i) begin
+        if (rst_i) begin
+            state_q <= IDLE;
+            read_step_q <= 0;
+        end else begin
+            case (state_q)
+                IDLE: begin
+                    if (valid_i && ready_o) begin
+                        state_q <= GET_ID;
+                    end
+                end
+                GET_ID: begin
+                    if (sample_valid && sample_ready) begin
+                        src_id_q <= sample_id;
+                        input_last_q <= sample_last;
+                        read_step_q <= 0;
+                        state_q <= READ_REQ;
+                    end
+                end
+                READ_REQ: begin
+                    if (mem_req_valid_o && mem_req_ready_i) begin
+                        state_q <= READ_WAIT;
+                    end
+                end
+                READ_WAIT: begin
+                    if (mem_rsp_valid_i && mem_rsp_ready_o) begin
+                        case (read_step_q)
+                            0: dst_id_q <= mem_rdata_i[15:0];
+                            1: src_rgb_q <= mem_rdata_i;
+                            2: dst_rgb_q <= mem_rdata_i;
+                            default: begin end
+                        endcase
+                        if (read_step_q == 2) begin
+                            state_q <= FEED_BATCH;
+                        end else begin
+                            read_step_q <= read_step_q + 1;
+                            state_q <= READ_REQ;
+                        end
+                    end
+                end
+                FEED_BATCH: begin
+                    if (batch_in_valid && batch_in_ready) begin
+                        if (input_last_q) begin
+                            state_q <= GET_ASSIGNMENT;
+                        end else begin
+                            state_q <= GET_ID;
+                        end
+                    end
+                end
+                GET_ASSIGNMENT: begin
+                    if (batch_out_valid && batch_out_ready) begin
+                        write_src_q <= batch_src_id;
+                        write_dst_q <= batch_dst_id;
+                        write_last_q <= batch_last;
+                        state_q <= WRITE_REQ;
+                    end
+                end
+                WRITE_REQ: begin
+                    if (mem_req_valid_o && mem_req_ready_i) begin
+                        state_q <= WRITE_WAIT;
+                    end
+                end
+                WRITE_WAIT: begin
+                    if (mem_rsp_valid_i && mem_rsp_ready_o) begin
+                        if (write_last_q) begin
+                            state_q <= RESULT;
+                        end else begin
+                            state_q <= GET_ASSIGNMENT;
+                        end
+                    end
+                end
+                RESULT: begin
+                    if (valid_o && ready_i) begin
+                        state_q <= IDLE;
+                    end
+                end
+                default: begin
+                    state_q <= IDLE;
+                end
+            endcase
+        end
+    end
 endmodule
 
 `default_nettype wire
