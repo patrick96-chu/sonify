@@ -133,7 +133,7 @@ module animation_schedule
     assign seedid_r_align_din_o     = memreq_ack_i ? memreq_dout_i : (seedid_r_send_in_frame ? {{4{seedid_r_init_seed + 16'd1}}, {4{seedid_r_init_seed}}} : {8{16'hFFFF}});
 
     // SDDATA_R pattern: single blocking lookup. Input only pulses 1 cycle, so register it first.
-    logic        error_sddata_state; // second req while still serving first
+    logic        error_sddata_state_q; // second req while still serving first
     logic        sddata_r_req_q,  sddata_r_req_d;
     logic [15:0] sddata_r_seed_q, sddata_r_seed_d;
 
@@ -210,6 +210,8 @@ module animation_schedule
         pixrgb_w_tile_y_q       <= rst_i ? '0 : pixrgb_w_tile_y_d;
 
         pixrgb_r_brst_cnt_q     <= rst_i ? '0 : pixrgb_r_brst_cnt_d;
+
+        error_sddata_state_q    <= rst_i ? '0 : (sddata_r_req_i && sddata_r_req_q);
     end
 
     always_comb begin
@@ -248,7 +250,6 @@ module animation_schedule
         seedid_r_tile_y_d       = seedid_r_tile_y_q;
         seedid_r_align_wr_en_o  = '0;
 
-        error_sddata_state      = sddata_r_req_i && sddata_r_req_q;
         sddata_r_req_d          = sddata_r_req_i || sddata_r_req_q;
         sddata_r_seed_d         = (sddata_r_req_i && !sddata_r_req_q) ? sddata_r_seed_i : sddata_r_seed_q;
         sddata_r_data_v_o       = '0;
@@ -573,7 +574,7 @@ module animation_schedule
         endcase
     end
 
-    assign error_o = error_sddata_state;
+    assign error_o = error_sddata_state_q;
 
 endmodule
 
