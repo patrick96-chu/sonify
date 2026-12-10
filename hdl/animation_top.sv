@@ -457,7 +457,7 @@ module animation_top
     logic        seedid_r_overflow;
     logic        seedid_r_underflow;
     xpm_fifo_async_wrapper #(
-        .WR_DEPTH(512),
+        .WR_DEPTH(1024),
         .WR_WIDTH(128),
         .RD_WIDTH(16),
 
