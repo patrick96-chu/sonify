@@ -2,10 +2,11 @@
 
 Chooses closest seed out of 9 candidates.
 Stage 1: sub
-Stage 2: square
-Stage 3: add
-Stage 4: compare and select blocks of 3
-Stage 5: compare and select across blocks
+Stage 2: pre-DSP input reg
+Stage 3: square
+Stage 4: add
+Stage 5: compare and select blocks of 3
+Stage 6: compare and select across blocks
 */
 
 `timescale 1ns / 1ps
@@ -35,7 +36,7 @@ module jfa_comparison #(
         .data_q(best_seed_v_o)
     );
 
-    // stage 1-3: distance calculation
+    // stage 1-4: distance calculation
     logic [33:0] distances_q [8:0];
     logic [15:0] seeds_q [8:0];
 
@@ -76,7 +77,7 @@ module jfa_comparison #(
         end
     endgenerate
 
-    // stage 4: selection among blocks of 3
+    // stage 5: selection among blocks of 3
     logic [15:0] block_best_seed_q [2:0], block_best_seed_d [2:0];
     logic [33:0] block_best_dist_q [2:0], block_best_dist_d [2:0];
     always_comb begin
@@ -94,7 +95,7 @@ module jfa_comparison #(
         end
     end
 
-    // stage 5: selection global
+    // stage 6: selection global
     logic [15:0] best_seed_d;
     always_comb begin
         if (block_best_dist_q[0] <= block_best_dist_q[1] && block_best_dist_q[0] <= block_best_dist_q[2]) begin
