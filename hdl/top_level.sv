@@ -13,6 +13,7 @@
 //   btn[3]  : camera capture
 //   sw[0]   : hold current frame
 //   sw[1]   : UART uploads to the target (1) or the source (0)
+//   sw[2]   : nonlinear (eased) animation (1) or linear (0)
 //   sw[15:8]: sonify iterations = sw[15:8] * 65536
 // LEDs debugging:
 //   led[0]  : hdmi underflow
@@ -155,11 +156,13 @@ module top_level
     logic [2:0] btn1_buf;
     logic [2:0] btn2_buf;
     logic [1:0] sw0_buf;
+    logic [1:0] sw2_buf;
     logic [7:0] sw_iter_buf [1:0];
     always_ff @(posedge clk_controller) begin
         btn1_buf <= {btn1_buf[1:0], btn[1]};
         btn2_buf <= {btn2_buf[1:0], btn[2]};
         sw0_buf <= {sw0_buf[0], sw[0]};
+        sw2_buf <= {sw2_buf[0], sw[2]};
         sw_iter_buf[0] <= sw[15:8];
         sw_iter_buf[1] <= sw_iter_buf[0];
     end
@@ -568,6 +571,7 @@ module top_level
         .m_rst_i(sys_rst_controller),
         .animation_display_input_i(animation_display_input),
         .animation_start_i(animation_start),
+        .animation_nonlinear_i(sw2_buf[1]),
 
         .memreq_en_o(memreq_en[1]),
         .memreq_we_o(memreq_we[1]),

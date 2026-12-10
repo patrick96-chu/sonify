@@ -26,6 +26,7 @@ module animation_top
     input   wire        m_rst_i,
     input   wire        animation_display_input_i,
     input   wire        animation_start_i,
+    input   wire        animation_nonlinear_i, // 1: nl interpolation, 0: linear
 
     output logic        memreq_en_o,
     output logic        memreq_we_o,
@@ -328,13 +329,14 @@ module animation_top
         .underflow_o (destid_r_underflow)
     );
 
-    interpolator #(
+    nl_interpolator #(
         .STEPS(ANIMATION_STEPS)
     ) animation_interpolator (
         .clk        (m_clk_i),
         .rst        (m_rst_i),
         .start_anim (animation_restart),
         .start_frame(animation_new_frame),
+        .nonlinear  (animation_nonlinear_i),
         .last_frame (),
 
         .d_out      (destid_r_dout),
