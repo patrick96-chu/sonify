@@ -14,6 +14,7 @@
 //   sw[0]   : hold current frame
 //   sw[1]   : UART uploads to the target (1) or the source (0)
 //   sw[2]   : nonlinear (eased) animation (1) or linear (0)
+//   sw[3]   : sonify cycle count low 32 bits (0) or hi 32 bits (1)
 //   sw[15:8]: sonify iterations = sw[15:8] * 65536
 // LEDs debugging:
 //   led[0]  : hdmi underflow
@@ -80,10 +81,7 @@ module top_level
     // shut up those RGBs and the seven segment (anodes/cathodes active low)
     assign rgb0 = 0;
     assign rgb1 = 0;
-    assign ss0_an = 4'b1111;
-    assign ss1_an = 4'b1111;
-    assign ss0_c = 7'b1111111;
-    assign ss1_c = 7'b1111111;
+
 
     // clocks (from lab07 top_level.sv):
     // clk_controller 83.33 : ddr3 user side, dram_arbiter, animation_top m_clk
@@ -157,12 +155,14 @@ module top_level
     logic [2:0] btn2_buf;
     logic [1:0] sw0_buf;
     logic [1:0] sw2_buf;
+    logic [1:0] sw3_buf;
     logic [7:0] sw_iter_buf [1:0];
     always_ff @(posedge clk_controller) begin
         btn1_buf <= {btn1_buf[1:0], btn[1]};
         btn2_buf <= {btn2_buf[1:0], btn[2]};
         sw0_buf <= {sw0_buf[0], sw[0]};
         sw2_buf <= {sw2_buf[0], sw[2]};
+        sw3_buf <= {sw3_buf[0], sw[3]};
         sw_iter_buf[0] <= sw[15:8];
         sw_iter_buf[1] <= sw_iter_buf[0];
     end
@@ -522,10 +522,10 @@ module top_level
     logic sonify_ready;
     logic sonify_valid;
     logic sonify_finished;
-    assign start_sonify = (source_done || (btn2_buf[1] && !btn2_buf[2])) && ddr3_calib_complete;
+    assign start_sonify = (source_done || (btn2_buf[1] && !btn2_buf[2])) && ddr3_calib_complete && sonify_ready;
 
     sonify #(
-        .USE_HUNGARIAN(1)
+        .USE_HUNGARIAN(0)
     ) sonify_inst (
         .clk_i(clk_controller),
         .rst_i(sys_rst_controller),
@@ -551,6 +551,42 @@ module top_level
     always_ff @(posedge clk_controller) begin
         sonify_finished <= (sys_rst_controller || start_sonify) ? 0 : (sonify_finished || sonify_done);
     end
+
+    // counting for benchmark
+    logic sonify_timing;
+    logic [31:0] sonify_cycles_low;
+    logic [31:0] sonify_cycles_high;
+    logic [6:0] timer_cat;
+
+    always_ff @(posedge clk_controller) begin
+        if (sys_rst_controller) sonify_timing <= 0;
+        else if (start_sonify) sonify_timing <= 1;
+        else if (sonify_done) sonify_timing <= 0;
+    end
+
+    evt_counter #(.MAX_COUNT(32'hffffffff), .WIDTH(32)) timer_low (
+        .clk(clk_controller),
+        .rst(sys_rst_controller || start_sonify),
+        .evt(sonify_timing),
+        .count(sonify_cycles_low)
+    );
+
+    evt_counter #(.MAX_COUNT(32'hffffffff), .WIDTH(32)) timer_high (
+        .clk(clk_controller),
+        .rst(sys_rst_controller || start_sonify),
+        .evt(sonify_timing && (&sonify_cycles_low)),
+        .count(sonify_cycles_high)
+    );
+
+    seven_segment_controller timer_display (
+        .clk(clk_controller),
+        .rst(sys_rst_controller),
+        .val(sw3_buf[1] ? sonify_cycles_high : sonify_cycles_low),
+        .cat(timer_cat),
+        .an({ss0_an, ss1_an})
+    );
+    assign ss0_c = timer_cat;
+    assign ss1_c = timer_cat;
 
     // animation
     // s_clk = clk_jfa (166.7 mhz), m_clk = clk_controller, h_clk = clk_pixel
