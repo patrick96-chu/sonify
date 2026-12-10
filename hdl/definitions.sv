@@ -11,7 +11,7 @@ import definitions::*; right after first line of module declaration, before pare
 
 `ifndef DEFINITIONS
 `define DEFINITIONS
-// `define SYNTH
+`define SYNTH
 
 /* verilator lint_off UNUSEDPARAM */
 package definitions;

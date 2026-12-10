@@ -41,10 +41,10 @@ module jfa_stencil #(
     logic signed [6:0] next_tile_min, next_tile_max; // (inclusive, exclusive)
     always_comb begin
         step_size_d = new_pass_i ? step_size_i : step_size_q;
-        margin_size = (step_size_d == 2'b11) ? 3'd7 : ((step_size_d == 2'b01) ? 3'd3 : 3'd1);
+        margin_size = (step_size_q == 2'b11) ? 3'd7 : ((step_size_q == 2'b01) ? 3'd3 : 3'd1);
         local_rst_value = (step_size_d == 2'b11) ? 7'(-11) : ((step_size_d == 2'b01) ? 7'(-5) : 7'(-2));
-        next_tile_min = (step_size_d == 2'b11) ? 7'(-3) : ((step_size_d == 2'b01) ? 7'(-1) : 7'(0));
-        next_tile_max = (step_size_d == 2'b11) ? 7'(53) : ((step_size_d == 2'b01) ? 7'(51) : 7'(50));
+        next_tile_min = (step_size_q == 2'b11) ? 7'(-3) : ((step_size_q == 2'b01) ? 7'(-1) : 7'(0));
+        next_tile_max = (step_size_q == 2'b11) ? 7'(53) : ((step_size_q == 2'b01) ? 7'(51) : 7'(50));
 
         local_center_x_d = local_center_x_q;
         local_center_y_d = local_center_y_q;
@@ -53,7 +53,7 @@ module jfa_stencil #(
             local_center_x_d = local_rst_value;
             local_center_y_d = local_rst_value;
         end else if (seed_data_v_i) begin
-            if (local_center_x_q == 7'(MAX_TILE_WIDTH - 15) + 7'(step_size_d)) begin
+            if (local_center_x_q == 7'(MAX_TILE_WIDTH - 15) + 7'(step_size_q)) begin
                 local_center_x_d = local_rst_value;
                 local_center_y_d = local_center_y_q + 1;
             end else begin
@@ -67,7 +67,7 @@ module jfa_stencil #(
             offset_x_q  <= offset_x_i;
             offset_y_q  <= offset_y_i;
         end
-        step_size_q <= step_size_d;
+        step_size_q <= step_size_q;
 
         local_center_x_q <= local_center_x_d;
         local_center_y_q <= local_center_y_d;
@@ -86,7 +86,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_2_1 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[0]),
         .data_q_o(candidates_o[1])
@@ -96,7 +96,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_2_0 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[1]),
         .data_q_o(candidates_o[2])
@@ -108,7 +108,7 @@ module jfa_stencil #(
     ) vld_1 (
         .clk_i,
         .new_pass_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[2]),
         .data_q_o(candidates_o[3])
@@ -118,7 +118,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_1_1 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[3]),
         .data_q_o(candidates_o[4])
@@ -129,7 +129,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_1_0 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[4]),
         .data_q_o(candidates_o[5])
@@ -141,7 +141,7 @@ module jfa_stencil #(
     ) vld_0 (
         .clk_i,
         .new_pass_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[5]),
         .data_q_o(candidates_o[6])
@@ -151,7 +151,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_0_1 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[6]),
         .data_q_o(candidates_o[7])
@@ -162,7 +162,7 @@ module jfa_stencil #(
         .DATA_WIDTH(DATA_WIDTH)
     ) vsd_0_0 (
         .clk_i,
-        .step_size_i(step_size_d),
+        .step_size_i(step_size_q),
         .data_v_i(seed_data_v_i),
         .data_d_i(candidates_o[7]),
         .data_q_o(candidates_o[8])
