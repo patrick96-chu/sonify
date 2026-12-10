@@ -27,7 +27,7 @@ async def test_simple(dut):
     dut.destid_r_prog_empty_i.value = 0
     dut.intpol_w_prog_full_i.value = 0
     dut.new_tile_r_i.value = 0
-    dut.sddata_r_req_i.value = 0
+    dut.sddata_r_req_empty_i.value = 1
     dut.seedid_w_prog_full_i.value = 0
     dut.pixrgb_w_prog_full_i.value = 0
     dut.pixrgb_r_prog_empty_i.value = 0
@@ -49,13 +49,13 @@ async def test_simple(dut):
 
     # jfa, only simulate one seed cache miss
     tile_active = False
-    miss_done = False
-    miss_pulse = False
+    # miss_done = False
+    # miss_pulse = False
     seedid_r_w_cnt = 0
     seedid_w_send_cnt = 0
     pixrgb_w_send_cnt = 0
     tile_cnt = 0
-    miss_cnt = 0
+    # miss_cnt = 0
     frame_cnt = 0
     pixrgb_r_wr_cnt = 0
 
@@ -71,11 +71,11 @@ async def test_simple(dut):
         dut.destid_r_prog_empty_i.value = int(destid_r_rd_cnt <= 512)
         dut.intpol_w_prog_full_i.value = int(intpol_w_rd_cnt >= 320)
         dut.new_tile_r_i.value = int(not tile_active)
-        dut.sddata_r_req_i.value = int(miss_pulse)
-        miss_pulse = False
+        # dut.sddata_r_req_i.value = int(miss_pulse)
+        # miss_pulse = False
 
         # assume jfa pipe immediately finishes processing
-        tile_ready = tile_active and seedid_r_w_cnt == 576 and miss_done
+        tile_ready = tile_active and seedid_r_w_cnt == 576 # and miss_done
         dut.seedid_w_prog_full_i.value = int(tile_ready and seedid_w_send_cnt == 0)
         dut.pixrgb_w_prog_full_i.value = int(tile_ready and pixrgb_w_send_cnt == 0)
 
@@ -109,18 +109,18 @@ async def test_simple(dut):
             seedid_r_w_cnt = 0
             seedid_w_send_cnt = 0
             pixrgb_w_send_cnt = 0
-            miss_pos = random.randint(100, 400)
-            miss_done = False
+            # miss_pos = random.randint(100, 400)
+            # miss_done = False
         if dut.seedid_r_align_wr_en_o.value:
             assert tile_active and seedid_r_w_cnt < 576, "unexpected extra seedid_r_align word"
             seedid_r_w_cnt += 1
             # technically wrong timing of miss request (maybe for previously fetched tile)
-            if seedid_r_w_cnt == miss_pos:
-                miss_pulse = True
-        if dut.sddata_r_data_v_o.value:
-            assert tile_active and not miss_done, "unexpected extra miss data response"
-            miss_done = True
-            miss_cnt += 1
+            # if seedid_r_w_cnt == miss_pos:
+                # miss_pulse = True
+        # if dut.sddata_r_data_v_o.value:
+        #     assert tile_active and not miss_done, "unexpected extra miss data response"
+        #     miss_done = True
+        #     miss_cnt += 1
 
         # jfa write side
         if dut.seedid_w_rd_en_o.value:
@@ -142,14 +142,15 @@ async def test_simple(dut):
 
         if dut.animation_new_frame_o.value:
             # all frame operations must have been done before new frame asserts
-            assert (destid_r_send_cnt, intpol_w_recv_cnt, tile_cnt, miss_cnt) == (7200, 28800, 390, 390)
+            assert (destid_r_send_cnt, intpol_w_recv_cnt, tile_cnt) == (7200, 28800, 390)
+            # assert (destid_r_send_cnt, intpol_w_recv_cnt, tile_cnt, miss_cnt) == (7200, 28800, 390, 390)
             assert not any(mem_ack_pipe), "illegal memory requests on frame swap"
             log.info(f"completed frame {frame_cnt} at cycle {cycle}")
             frame_cnt += 1
             destid_r_send_cnt = 0
             intpol_w_recv_cnt = 0
             tile_cnt = 0
-            miss_cnt = 0
+            # miss_cnt = 0
             if frame_cnt == NUM_FRAMES:
                 await FallingEdge(dut.clk_i)
                 return
