@@ -12,11 +12,12 @@ TARGET = 0x180000
 
 # same pixel sequence as the hardware sampler
 def sample_ids():
-    state = 1
+    state = 0x9e3779b97f4a7c15
     while True:
         index = (state & 0x1ffff) - 1
-        feedback = ((state >> 32) ^ (state >> 19)) & 1
-        state = ((state << 1) & ((1 << 33) - 1)) | feedback
+        for _ in range(32):
+            feedback = ((state >> 63) ^ (state >> 62) ^ (state >> 60) ^ (state >> 59)) & 1
+            state = ((state << 1) & ((1 << 64) - 1)) | feedback
         if 0 <= index < N:
             yield index
 
