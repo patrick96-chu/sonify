@@ -67,7 +67,7 @@ module jfa_stencil #(
             offset_x_q  <= offset_x_i;
             offset_y_q  <= offset_y_i;
         end
-        step_size_q <= step_size_q;
+        step_size_q <= step_size_d;
 
         local_center_x_q <= local_center_x_d;
         local_center_y_q <= local_center_y_d;
