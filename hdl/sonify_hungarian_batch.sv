@@ -25,9 +25,9 @@ module sonify_hungarian_batch (
     logic        matrix_release;
     logic        rd_en;
     logic [4:0]  rd_row;
-    logic [4:0]  rd_col;
+    logic [1:0]  rd_group;
     logic        rd_valid;
-    logic [18:0] rd_cost;
+    logic [151:0] rd_cost;
     logic [4:0]  result_row;
     logic [4:0]  result_col;
     assign src_id_o = src_ids_q[result_row];
@@ -47,7 +47,7 @@ module sonify_hungarian_batch (
         .release_i      (matrix_release),
         .rd_en_i        (rd_en),
         .rd_row_i       (rd_row),
-        .rd_col_i       (rd_col),
+        .rd_group_i     (rd_group),
         .rd_valid_o     (rd_valid),
         .rd_cost_o      (rd_cost)
     );
@@ -59,7 +59,7 @@ module sonify_hungarian_batch (
         .ready_o    (),
         .rd_en_o    (rd_en),
         .rd_row_o   (rd_row),
-        .rd_col_o   (rd_col),
+        .rd_group_o (rd_group),
         .rd_valid_i (rd_valid),
         .rd_cost_i  (rd_cost),
         .ready_i    (ready_i),

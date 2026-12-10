@@ -16,9 +16,9 @@ module sonify_matrix_store (
     input  wire         release_i,
     input  wire         rd_en_i,
     input  wire  [4:0]  rd_row_i,
-    input  wire  [4:0]  rd_col_i,
+    input  wire  [1:0]  rd_group_i,
     output logic        rd_valid_o,
-    output logic [18:0] rd_cost_o
+    output logic [151:0] rd_cost_o
 );
     logic        matrix_full_q;
     logic        batch_ready;
@@ -58,7 +58,7 @@ module sonify_matrix_store (
         .wr_cost_i  (cost_value),
         .rd_en_i    (rd_en_i && matrix_valid_o),
         .rd_row_i   (rd_row_i),
-        .rd_col_i   (rd_col_i),
+        .rd_group_i (rd_group_i),
         .rd_valid_o (rd_valid_o),
         .rd_cost_o  (rd_cost_o)
     );
