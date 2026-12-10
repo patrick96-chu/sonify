@@ -47,6 +47,10 @@ set_max_delay -datapath_only 6 -from  [get_clocks clk_controller_clk_wiz_0] -to 
 set_max_delay -datapath_only 6 -from  [get_clocks clk_pixel_cw_hdmi] -to [get_clocks clk_controller_clk_wiz_0]
 set_max_delay -datapath_only 6 -from  [get_clocks clk_controller_clk_wiz_0] -to [get_clocks clk_camera_clk_wiz_0]
 set_max_delay -datapath_only 6 -from  [get_clocks clk_camera_clk_wiz_0] -to [get_clocks clk_controller_clk_wiz_0]
+set_max_delay -datapath_only 6 -from  [get_clocks clk_controller_clk_wiz_0] -to [get_clocks clk_jfa_jfa_clk_wiz]
+set_max_delay -datapath_only 6 -from  [get_clocks clk_jfa_jfa_clk_wiz] -to [get_clocks clk_controller_clk_wiz_0]
+set_max_delay -datapath_only 6 -from  [get_clocks clk_jfa_jfa_clk_wiz] -to [get_clocks clk_pixel_cw_hdmi]
+set_max_delay -datapath_only 6 -from  [get_clocks clk_pixel_cw_hdmi] -to [get_clocks clk_jfa_jfa_clk_wiz]
 
 # USER GREEN LEDS
 

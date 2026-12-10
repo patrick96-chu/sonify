@@ -117,14 +117,23 @@ module top_level
         .reset(1'b0),
         .locked(clk_pixel_locked)
     );
+    logic clk_jfa;
+    logic clk_jfa_locked;
+    jfa_clk_wiz wizard_jfa(
+        .clk_in(clk_100_passthrough),
+        .clk_jfa(clk_jfa),
+        .reset(!lab06_clk_locked),
+        .locked(clk_jfa_locked)
+    );
 
     // resets, synced
     logic sys_rst;
-    assign sys_rst = btn[0] || !lab06_clk_locked || !clk_pixel_locked;
+    assign sys_rst = btn[0] || !lab06_clk_locked || !clk_pixel_locked || !clk_jfa_locked;
 
     logic [1:0] sys_rst_camera_buf = 2'b11;
     logic [1:0] sys_rst_controller_buf = 2'b11;
     logic [1:0] sys_rst_pixel_buf = 2'b11;
+    logic [1:0] sys_rst_jfa_buf = 2'b11;
     always_ff @(posedge clk_camera) begin
         sys_rst_camera_buf <= {sys_rst, sys_rst_camera_buf[1]};
     end
@@ -134,13 +143,18 @@ module top_level
     always_ff @(posedge clk_pixel) begin
         sys_rst_pixel_buf <= {sys_rst, sys_rst_pixel_buf[1]};
     end
+    always_ff @(posedge clk_jfa) begin
+        sys_rst_jfa_buf <= {sys_rst, sys_rst_jfa_buf[1]};
+    end
 
     logic sys_rst_camera;
     logic sys_rst_controller;
     logic sys_rst_pixel;
+    logic sys_rst_jfa;
     assign sys_rst_camera = sys_rst_camera_buf[0];
     assign sys_rst_controller = sys_rst_controller_buf[0];
     assign sys_rst_pixel = sys_rst_pixel_buf[0];
+    assign sys_rst_jfa = sys_rst_jfa_buf[0];
 
     // controls, synced
     logic [2:0] btn1_buf;
@@ -541,7 +555,7 @@ module top_level
     end
 
     // animation
-    // s_clk = clk_camera, m_clk = clk_controller, h_clk = clk_pixel
+    // s_clk = clk_jfa (180 mhz), m_clk = clk_controller, h_clk = clk_pixel
     logic display_valid;
     logic pixrgb_r_rd_en;
     logic [127:0] pixrgb_r_dout;
@@ -552,8 +566,8 @@ module top_level
     logic animation_error;
 
     animation_top animation (
-        .s_clk_i(clk_camera),
-        .s_rst_i(sys_rst_camera),
+        .s_clk_i(clk_jfa),
+        .s_rst_i(sys_rst_jfa),
 
         .m_clk_i(clk_controller),
         .m_rst_i(sys_rst_controller),
