@@ -30,10 +30,12 @@ module animation_top
     output logic        memreq_en_o,
     output logic        memreq_we_o,
     output logic [23:0] memreq_addr_o,
+    output logic [15:0] memreq_aux_o,
     output logic[127:0] memreq_din_o,
     output logic [15:0] memreq_sel_o,
     input   wire        memreq_busy_i,
     input   wire        memreq_ack_i,
+    input   wire [15:0] memreq_aux_i,
     input   wire[127:0] memreq_dout_i,
 
     // h_clk (74.25 MHz)
@@ -55,13 +57,20 @@ module animation_top
     logic m_s_fifo_rst_busy;
     logic m_h_fifo_rst_busy;
     logic m_m_fifo_rst_busy;
-    assign m_m_fifo_rst_busy = m_destid_r_rst_busy || m_intpol_w_rst_busy || m_seedid_r_rst_busy || m_seedid_w_rst_busy || m_pixrgb_w_rst_busy || m_pixrgb_r_rst_busy;
+    assign m_m_fifo_rst_busy = m_destid_r_rst_busy ||
+                               m_intpol_w_rst_busy ||
+                               m_seedid_r_rst_busy ||
+                               m_seedid_w_rst_busy ||
+                               m_pixrgb_w_rst_busy ||
+                               m_pixrgb_r_rst_busy ||
+                               m_sddata_r_req_rst_busy ||
+                               m_sddata_r_data_rst_busy;
 
     xpm_cdc_single_wrapper #(
         .SRC_INPUT_REG(1)
     ) s_fifo_rst_busy_cdc (
         .src_clk_i (s_clk_i),
-        .src_data_i(s_seedid_r_rst_busy || s_seedid_w_rst_busy || s_pixrgb_w_rst_busy),
+        .src_data_i(s_seedid_r_rst_busy || s_seedid_w_rst_busy || s_pixrgb_w_rst_busy || s_sddata_r_req_rst_busy || s_sddata_r_data_rst_busy),
         .dst_clk_i (m_clk_i),
         .dst_data_o(m_s_fifo_rst_busy)
     );
@@ -130,8 +139,8 @@ module animation_top
             s_fifo_overflow_q   <= '0;
             s_fifo_underflow_q  <= '0;
         end else begin
-            s_fifo_overflow_q   <= s_fifo_overflow_q || jfa_fifo_overflow || seedid_w_overflow || pixrgb_w_overflow;
-            s_fifo_underflow_q  <= s_fifo_underflow_q || jfa_fifo_underflow || seedid_r_underflow;
+            s_fifo_overflow_q   <= s_fifo_overflow_q || jfa_fifo_overflow || seedid_w_overflow || pixrgb_w_overflow || sddata_r_req_overflow;
+            s_fifo_underflow_q  <= s_fifo_underflow_q || jfa_fifo_underflow || seedid_r_underflow || sddata_r_data_underflow;
         end
     end
 
@@ -140,8 +149,8 @@ module animation_top
             m_fifo_overflow_q   <= '0;
             m_fifo_underflow_q  <= '0;
         end else begin
-            m_fifo_overflow_q   <= m_fifo_overflow_q || destid_r_overflow || intpol_w_overflow || seedid_r_overflow || pixrgb_r_overflow;
-            m_fifo_underflow_q  <= m_fifo_underflow_q || destid_r_underflow || intpol_w_underflow || seedid_w_underflow || pixrgb_w_underflow;
+            m_fifo_overflow_q   <= m_fifo_overflow_q || destid_r_overflow || intpol_w_overflow || seedid_r_overflow || pixrgb_r_overflow || sddata_r_data_overflow;
+            m_fifo_underflow_q  <= m_fifo_underflow_q || destid_r_underflow || intpol_w_underflow || seedid_w_underflow || pixrgb_w_underflow || sddata_r_req_underflow;
         end
     end
 
@@ -172,7 +181,7 @@ module animation_top
         if (s_rst_i) begin
             s_error_q   <= '0;
         end else begin
-            s_error_q   <= s_error_q || jfa_error|| s_sddata_r_req_error;
+            s_error_q   <= s_error_q || jfa_error;
         end
     end
 
@@ -180,7 +189,7 @@ module animation_top
         if (m_rst_i) begin
             m_error_q   <= '0;
         end else begin
-            m_error_q   <= m_error_q || animation_schedule_error || m_new_tile_offset_error || m_sddata_r_data_error;
+            m_error_q   <= m_error_q || animation_schedule_error || m_new_tile_offset_error;
         end
     end
 
@@ -203,10 +212,12 @@ module animation_top
         .memreq_en_o,
         .memreq_we_o,
         .memreq_addr_o,
+        .memreq_aux_o,
         .memreq_din_o,
         .memreq_sel_o,
         .memreq_busy_i,
         .memreq_ack_i,
+        .memreq_aux_i,
         .memreq_dout_i,
 
         .destid_r_wr_en_o     (destid_r_wr_en),
@@ -226,10 +237,12 @@ module animation_top
         .seedid_r_align_wr_en_o (seedid_r_align_wr_en),
         .seedid_r_align_din_o   (seedid_r_align_din),
 
-        .sddata_r_req_i   (m_sddata_r_req),
-        .sddata_r_seed_i  (m_sddata_r_seed),
-        .sddata_r_data_v_o(m_sddata_r_data_v),
-        .sddata_r_data_o  (m_sddata_r_data),
+        .sddata_r_req_empty_i (sddata_r_req_empty),
+        .sddata_r_req_rd_en_o (sddata_r_req_rd_en),
+        .sddata_r_req_dout_i  (sddata_r_req_dout),
+
+        .sddata_r_data_wr_en_o(sddata_r_data_wr_en),
+        .sddata_r_data_din_o  (sddata_r_data_din),
 
         .seedid_w_rd_en_o    (seedid_w_rd_en),
         .seedid_w_dout_i     (seedid_w_dout),
@@ -328,7 +341,7 @@ module animation_top
         .empty      (destid_r_empty),
         .rd_en      (destid_r_rd_en),
 
-        .d_in       (intpol_w_din),
+        .d_in       (intpol_w_din[30:0]),
         .wr_en      (intpol_w_wr_en),
         .full       (intpol_w_full)
     );
@@ -392,10 +405,14 @@ module animation_top
         .prefetch_dout_i (seedid_r_dout),
         .prefetch_rd_en_o(seedid_r_rd_en),
 
-        .miss_req_o   (s_sddata_r_req),
-        .miss_seed_o  (s_sddata_r_seed),
-        .miss_data_v_i(s_sddata_r_data_v),
-        .miss_data_i  (s_sddata_r_data),
+        .miss_req_v_o    (sddata_r_req_v),
+        .miss_req_r_i   (!sddata_r_req_full),
+        .miss_seed_o     (sddata_r_req_din),
+
+        .miss_data_v_i  (!sddata_r_data_empty),
+        .miss_data_r_o   (sddata_r_data_r),
+        .miss_data_seed_i(sddata_r_data_dout[15:0]),
+        .miss_data_i     (sddata_r_data_dout[70:16]),
 
         .seed_word_empty_i(s_seedid_w_empty),
         .seed_word_v_o    (seedid_w_wr_en),
@@ -488,44 +505,96 @@ module animation_top
         .underflow_o  (seedid_r_underflow)
     );
 
-// sddata_r_seed_cdc
-    logic        s_sddata_r_req;
-    logic [15:0] s_sddata_r_seed;
-    logic        s_sddata_r_req_error;
-    logic        m_sddata_r_req;
-    logic [15:0] m_sddata_r_seed;
-    xpm_cdc_handshake_wrapper #(
-        .WIDTH(16)
-    ) sddata_r_seed_cdc (
-        .src_clk_i   (s_clk_i),
-        .src_rst_i   (s_rst_i),
-        .src_data_v_i(s_sddata_r_req),
-        .src_data_i  (s_sddata_r_seed),
-        .src_error_o (s_sddata_r_req_error),
+// sddata_r_req_fifo
+    logic      s_sddata_r_req_rst_busy;
+    logic      m_sddata_r_req_rst_busy;
+    logic        sddata_r_req_v;
+    logic        sddata_r_req_wr_en;
+    logic [15:0] sddata_r_req_din;
+    logic        sddata_r_req_rd_en;
+    logic [15:0] sddata_r_req_dout;
+    logic        sddata_r_req_full;
+    logic        sddata_r_req_empty;
+    logic        sddata_r_req_overflow;
+    logic        sddata_r_req_underflow;
+    xpm_fifo_async_wrapper #(
+        .FIFO_MEMORY_TYPE("auto"),
 
-        .dst_clk_i   (m_clk_i),
-        .dst_data_v_o(m_sddata_r_req),
-        .dst_data_o  (m_sddata_r_seed)
+        .WR_DEPTH(16),
+        .WR_WIDTH(16),
+        .RD_WIDTH(16),
+
+        .PROG_EMPTY_EN    (0),
+        // .PROG_EMPTY_THRESH(),
+        .PROG_FULL_EN     (0)
+        // .PROG_FULL_THRESH ()
+    ) sddata_r_req_fifo (
+        .wr_clk_i     (s_clk_i),
+        .wr_rst_i     (s_rst_i),
+        .wr_rst_busy_o(s_sddata_r_req_rst_busy),
+
+        .rd_clk_i     (m_clk_i),
+        .rd_rst_busy_o(m_sddata_r_req_rst_busy),
+
+        .wr_en_i      (sddata_r_req_v && !sddata_r_req_full),
+        .din_i        (sddata_r_req_din),
+        .rd_en_i      (sddata_r_req_rd_en),
+        .dout_o       (sddata_r_req_dout),
+
+        .full_o       (sddata_r_req_full),
+        .empty_o      (sddata_r_req_empty),
+
+        .prog_full_o  (),
+        .prog_empty_o (),
+
+        .overflow_o   (sddata_r_req_overflow),
+        .underflow_o  (sddata_r_req_underflow)
     );
 
-// sddata_r_data_cdc
-    logic        m_sddata_r_data_v;
-    logic [54:0] m_sddata_r_data;
-    logic        m_sddata_r_data_error;
-    logic        s_sddata_r_data_v;
-    logic [54:0] s_sddata_r_data;
-    xpm_cdc_handshake_wrapper #(
-        .WIDTH(55)
-    ) sddata_r_data_cdc (
-        .src_clk_i   (m_clk_i),
-        .src_rst_i   (m_rst_i),
-        .src_data_v_i(m_sddata_r_data_v),
-        .src_data_i  (m_sddata_r_data),
-        .src_error_o (m_sddata_r_data_error),
+// sddata_r_data_fifo
+    logic      m_sddata_r_data_rst_busy;
+    logic      s_sddata_r_data_rst_busy;
+    logic        sddata_r_data_wr_en;
+    logic [70:0] sddata_r_data_din;
+    logic        sddata_r_data_r;
+    logic        sddata_r_data_rd_en;
+    logic [70:0] sddata_r_data_dout;
+    logic        sddata_r_data_full;
+    logic        sddata_r_data_empty;
+    logic        sddata_r_data_overflow;
+    logic        sddata_r_data_underflow;
+    xpm_fifo_async_wrapper #(
+        .FIFO_MEMORY_TYPE("auto"),
 
-        .dst_clk_i   (s_clk_i),
-        .dst_data_v_o(s_sddata_r_data_v),
-        .dst_data_o  (s_sddata_r_data)
+        .WR_DEPTH(32),
+        .WR_WIDTH(71),
+        .RD_WIDTH(71),
+
+        .PROG_EMPTY_EN    (0),
+        // .PROG_EMPTY_THRESH(),
+        .PROG_FULL_EN     (0)
+        // .PROG_FULL_THRESH ()
+    ) sddata_r_data_fifo (
+        .wr_clk_i     (m_clk_i),
+        .wr_rst_i     (m_rst_i),
+        .wr_rst_busy_o(m_sddata_r_data_rst_busy),
+
+        .rd_clk_i     (s_clk_i),
+        .rd_rst_busy_o(s_sddata_r_data_rst_busy),
+
+        .wr_en_i      (sddata_r_data_wr_en),
+        .din_i        (sddata_r_data_din),
+        .rd_en_i      (sddata_r_data_r && !sddata_r_data_empty),
+        .dout_o       (sddata_r_data_dout),
+
+        .full_o       (sddata_r_data_full),
+        .empty_o      (sddata_r_data_empty),
+
+        .prog_full_o  (),
+        .prog_empty_o (),
+
+        .overflow_o   (sddata_r_data_overflow),
+        .underflow_o  (sddata_r_data_underflow)
     );
 
     // end jfa pipeline
