@@ -22,6 +22,7 @@ package definitions;
     localparam [23:0] PRGB_B_ADDR_OFFSET = 24'h080000; // < 2**18 words
     localparam [23:0] SDID_A_ADDR_OFFSET = 24'h0C0000; // < 2**17 words
     localparam [23:0] SDID_B_ADDR_OFFSET = 24'h100000; // < 2**17 words
+    localparam [23:0] TARGET_ADDR_OFFSET = 24'h180000; // < 2**14 words, sonify target image (5 rgb / word)
 
     // Animation constants
     localparam int ANIMATION_STEPS = 128; // 129 unique frames total

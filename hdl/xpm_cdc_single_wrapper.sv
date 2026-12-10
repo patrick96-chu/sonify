@@ -28,7 +28,7 @@ module xpm_cdc_single_wrapper #(
         .dest_out(dst_data_o),
         .dest_clk(dst_clk_i),
         .src_clk (src_clk_i),
-        .src_in  (src_data_o)
+        .src_in  (src_data_i)
     );
 
     // End of xpm_cdc_single_inst instantiation

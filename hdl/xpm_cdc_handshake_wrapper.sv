@@ -41,7 +41,7 @@ module xpm_cdc_handshake_wrapper #(
 
             if (src_data_v_i && (!src_buf_data_v_q || send_a)) begin
                 src_buf_data_v_q <= 1'b1;
-                src_buf_data_q   <= src_data_v_i;
+                src_buf_data_q   <= src_data_i;
             end
         end
 
