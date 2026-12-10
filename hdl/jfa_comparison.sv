@@ -1,8 +1,11 @@
 /* Patrick Chu (p96chu)
 
 Chooses closest seed out of 9 candidates.
-Stage 1: calculate distance
-Stage 2: compare and select
+Stage 1: sub
+Stage 2: square
+Stage 3: add
+Stage 4: compare and select blocks of 3
+Stage 5: compare and select across blocks
 */
 
 `timescale 1ns / 1ps
@@ -21,73 +24,90 @@ module jfa_comparison #(
     output logic           [15:0] best_seed_o
 
 );
-    logic [6:0] valid_q;
-    // stage 1: distance calculation
+
+    pipeliner #(
+        .WIDTH(1),
+        .STAGES(5)
+    ) valid_pipe (
+        .clk_i,
+        .rst_i('0),
+        .data_d(candidates_v_i),
+        .data_q(best_seed_v_o)
+    );
+
+    // stage 1-3: distance calculation
     logic [33:0] distances_q [8:0];
     logic [15:0] seeds_q [8:0];
 
+    genvar c;
+    generate
+        for (c = 0; c < 9; c++) begin
+            logic signed [16:0] dx_q;
+            logic signed [15:0] dy_q;
+            (* use_dsp = "yes" *) logic [33:0] dx_sq_q;
+            (* use_dsp = "yes" *) logic [31:0] dy_sq_q;
+
+            logic [15:0] seed_q;
+            logic seed_valid_q;
+
+            pipeliner #(
+                .WIDTH(17),
+                .STAGES(2)
+            ) seed_pipe (
+                .clk_i,
+                .rst_i(1'b0),
+                .data_d({candidates_i[c][47], candidates_i[c][15:0]}),
+                .data_q({seed_valid_q, seed_q})
+            );
+
+            always_ff @(posedge clk_i) begin
+                dx_q <= $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16+:16]});
+                dy_q <= $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32+:15]});
+
+                dx_sq_q <= dx_q * dx_q;
+                dy_sq_q <= dy_q * dy_q;
+
+                distances_q[c] <= seed_valid_q ? dx_sq_q + {2'b0, dy_sq_q} : '1;
+                seeds_q[c] <= seed_q;
+            end
+        end
+    endgenerate
+
+    // stage 4: selection among blocks of 3
+    logic [15:0] block_best_seed_q [2:0], block_best_seed_d [2:0];
+    logic [33:0] block_best_dist_q [2:0], block_best_dist_d [2:0];
+    always_comb begin
+        for (int b = 0; b < 3; b++) begin
+            if (distances_q[3*b] <= distances_q[3*b+1] && distances_q[3*b] <= distances_q[3*b+2]) begin
+                block_best_seed_d[b] = seeds_q[3*b];
+                block_best_dist_d[b] = distances_q[3*b];
+            end else if (distances_q[3*b+1] <= distances_q[3*b+2]) begin
+                block_best_seed_d[b] = seeds_q[3*b+1];
+                block_best_dist_d[b] = distances_q[3*b+1];
+            end else begin
+                block_best_seed_d[b] = seeds_q[3*b+2];
+                block_best_dist_d[b] = distances_q[3*b+2];
+            end
+        end
+    end
+
+    // stage 5: selection global
+    logic [15:0] best_seed_d;
+    always_comb begin
+        if (block_best_dist_q[0] <= block_best_dist_q[1] && block_best_dist_q[0] <= block_best_dist_q[2]) begin
+            best_seed_d = block_best_seed_q[0];
+        end else if (block_best_dist_q[1] <= block_best_dist_q[2]) begin
+            best_seed_d = block_best_seed_q[1];
+        end else begin
+            best_seed_d = block_best_seed_q[2];
+        end
+    end
+
     always_ff @(posedge clk_i) begin
-        valid_q <= {valid_q[5:0], candidates_v_i};
-    end
-    assign best_seed_v_o = valid_q[6];
-    assign best_seed_o = selection[3].seed_q[0];
+        block_best_seed_q <= block_best_seed_d;
+        block_best_dist_q <= block_best_dist_d;
 
-    for (genvar c = 0; c < 9; c++) begin : distance
-        logic signed [16:0] dx_q;
-        logic signed [15:0] dy_q;
-        (* use_dsp = "yes" *) logic [33:0] dx_sq_q;
-        (* use_dsp = "yes" *) logic [31:0] dy_sq_q;
-        logic [15:0] seed_q, seed_q2;
-        logic seed_valid_q, seed_valid_q2;
-
-        always_ff @(posedge clk_i) begin
-            dx_q <= $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16+:16]});
-            dy_q <= $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32+:15]});
-            seed_q <= candidates_i[c][15:0];
-            seed_valid_q <= candidates_i[c][47];
-            dx_sq_q <= dx_q * dx_q;
-            dy_sq_q <= dy_q * dy_q;
-            seed_q2 <= seed_q;
-            seed_valid_q2 <= seed_valid_q;
-            distances_q[c] <= seed_valid_q2 ? dx_sq_q + {2'b0, dy_sq_q} : '1;
-            seeds_q[c] <= seed_q2;
-        end
-    end
-
-    for (genvar level = 0; level < 4; level++) begin : selection
-        localparam INPUTS = (9+(1<<level)-1)>>level;
-        localparam OUTPUTS = (INPUTS+1)/2;
-        logic [33:0] dist_in [INPUTS-1:0];
-        logic [15:0] seed_in [INPUTS-1:0];
-        logic [33:0] dist_q [OUTPUTS-1:0];
-        logic [15:0] seed_q [OUTPUTS-1:0];
-        for (genvar i = 0; i < INPUTS; i++) begin : inputs
-            if (level == 0) begin : first
-                assign dist_in[i] = distances_q[i];
-                assign seed_in[i] = seeds_q[i];
-            end else begin : later
-                assign dist_in[i] = selection[level-1].dist_q[i];
-                assign seed_in[i] = selection[level-1].seed_q[i];
-            end
-        end
-        for (genvar pair = 0; pair < OUTPUTS; pair++) begin : pairs
-            if (2*pair+1 < INPUTS) begin : compare
-                always_ff @(posedge clk_i) begin
-                    if (dist_in[2*pair+1] < dist_in[2*pair]) begin
-                        dist_q[pair] <= dist_in[2*pair+1];
-                        seed_q[pair] <= seed_in[2*pair+1];
-                    end else begin
-                        dist_q[pair] <= dist_in[2*pair];
-                        seed_q[pair] <= seed_in[2*pair];
-                    end
-                end
-            end else begin : carry
-                always_ff @(posedge clk_i) begin
-                    dist_q[pair] <= dist_in[2*pair];
-                    seed_q[pair] <= seed_in[2*pair];
-                end
-            end
-        end
+        best_seed_o       <= best_seed_d;
     end
 endmodule
 

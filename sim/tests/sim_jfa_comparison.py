@@ -34,6 +34,8 @@ def eval_candidates(center_x, center_y, candidates):
 async def test_random(dut):
     cocotb.start_soon(Clock(dut.clk_i, 1, unit="ns").start())
 
+    expected_seed_q5 = None
+    expected_seed_q4 = None
     expected_seed_q3 = None
     expected_seed_q2 = None
     expected_seed_q = None
@@ -59,6 +61,8 @@ async def test_random(dut):
                 valid_candidates.append((candidate_seed_id, candidate_seed_x, candidate_seed_y))
             dut.candidates_i[i].value = pack_candidate(candidate_seed_id, candidate_seed_x, candidate_seed_y, candidate_valid)
 
+        expected_seed_q5 = expected_seed_q4
+        expected_seed_q4 = expected_seed_q3
         expected_seed_q3 = expected_seed_q2
         expected_seed_q2 = expected_seed_q
         expected_seed_q = expected_seed
@@ -67,14 +71,16 @@ async def test_random(dut):
         await ReadOnly()
         received_seed = int(dut.best_seed_o.value)
         if dut.best_seed_v_o.value:
-            assert received_seed == expected_seed_q3
+            assert received_seed == expected_seed_q5
 
-    for _ in range(4):
+    for _ in range(10):
         await FallingEdge(dut.clk_i)
+        expected_seed_q5 = expected_seed_q4
+        expected_seed_q4 = expected_seed_q3
         expected_seed_q3 = expected_seed_q2
         expected_seed_q2 = expected_seed_q
         expected_seed_q = expected_seed
         await ReadOnly()
         received_seed = dut.best_seed_o.value
         if dut.best_seed_v_o.value:
-            assert received_seed == expected_seed_q3
+            assert received_seed == expected_seed_q5
