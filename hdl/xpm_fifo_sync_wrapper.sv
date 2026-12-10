@@ -12,6 +12,8 @@ Always read latency 1, equal WR-RD widths.
 `default_nettype none
 
 module xpm_fifo_sync_wrapper #(
+    FIFO_MEMORY_TYPE = "block",
+
     DEPTH   = 4096,
     WIDTH   = 16
 ) (
@@ -42,7 +44,7 @@ module xpm_fifo_sync_wrapper #(
         .DOUT_RESET_VALUE("0"),
         .ECC_MODE("no_ecc"),
         .EN_SIM_ASSERT_ERR("warning"),
-        .FIFO_MEMORY_TYPE("block"),
+        .FIFO_MEMORY_TYPE(FIFO_MEMORY_TYPE),
         .FIFO_READ_LATENCY(1),
         .FIFO_WRITE_DEPTH(DEPTH),
         .FULL_RESET_VALUE(0),
