@@ -118,14 +118,15 @@ module animation_schedule
     logic         [9:0] seedid_r_tile_y_q,   seedid_r_tile_y_d;     // increment 50, max 750
     logic signed  [8:0] seedid_r_send_x;
     logic signed [10:0] seedid_r_send_y;
-    logic        [15:0] seedid_r_init_seed;
+    logic        [15:0] seedid_r_init_seed, seedid_r_init_row;
     logic               seedid_r_send_in_frame, seedid_r_padding_a, seedid_r_init_a;
 
     assign offset_x_o               = 11'(seedid_r_tile_x_q + 12'sd7);
     assign offset_y_o               = 10'(seedid_r_tile_y_q);
     assign seedid_r_send_x          = $signed(seedid_r_tile_x_q[11:3]) + $signed({1'b0, 8'(seedid_r_word_cnt_q)});
     assign seedid_r_send_y          = $signed({1'b0, seedid_r_tile_y_q}) + 11'(seedid_r_row_cnt_q);
-    assign seedid_r_init_seed       = (16'(seedid_r_send_y) >> 2) * 16'd320 + (16'(seedid_r_send_x) << 1);
+    assign seedid_r_init_row        = 16'(seedid_r_send_y) >> 2;
+    assign seedid_r_init_seed       = (seedid_r_init_row << 8) + (seedid_r_init_row << 6) + (16'(seedid_r_send_x) << 1); // * 320 as shifts (DSP too slow)
     assign seedid_r_send_in_frame   = (seedid_r_send_x >= 9'sd0) && (seedid_r_send_x < 9'sd160) && (seedid_r_send_y >= 11'sd0) && (seedid_r_send_y < 11'sd720);
     assign seedid_r_padding_a       = (burst_send_cnt_q < BRST_CNT_WIDTH'(SEEDID_R_WORD_MAX)) && !seedid_r_send_in_frame && (burst_recv_cnt_q == burst_send_cnt_q);
     assign seedid_r_init_a          = (burst_send_cnt_q < BRST_CNT_WIDTH'(SEEDID_R_WORD_MAX)) && seedid_r_send_in_frame && (burst_recv_cnt_q == burst_send_cnt_q) && first_frame_q;
@@ -316,7 +317,7 @@ module animation_schedule
                 SEEDID_R: begin
                     memreq_en_o   = !first_frame_q && (burst_send_cnt_q < BRST_CNT_WIDTH'(SEEDID_R_WORD_MAX)) && seedid_r_send_in_frame;
                     memreq_we_o   = '0;
-                    memreq_addr_o = (active_mem_q ? SDID_A_ADDR_OFFSET : SDID_B_ADDR_OFFSET) + 24'(seedid_r_send_y * 9'd160) + 24'(seedid_r_send_x);
+                    memreq_addr_o = (active_mem_q ? SDID_A_ADDR_OFFSET : SDID_B_ADDR_OFFSET) + 24'({seedid_r_send_y, 7'b0} + {seedid_r_send_y, 5'b0}) + 24'(seedid_r_send_x); // * 160 as shifts (DSP too slow)
 
                     if (memreq_send_a || seedid_r_padding_a || seedid_r_init_a) begin
                         burst_send_cnt_d = burst_send_cnt_q + BRST_CNT_WIDTH'(1);
@@ -368,7 +369,7 @@ module animation_schedule
                 SEEDID_W: begin
                     memreq_en_o   = (burst_send_cnt_q < BRST_CNT_WIDTH'(SEEDID_W_WORD_MAX)) && seedid_w_send_in_frame;
                     memreq_we_o   = 1'b1;
-                    memreq_addr_o = (active_mem_q ? SDID_B_ADDR_OFFSET : SDID_A_ADDR_OFFSET) + 24'(seedid_w_send_y * 8'd160) + 24'(seedid_w_send_x);
+                    memreq_addr_o = (active_mem_q ? SDID_B_ADDR_OFFSET : SDID_A_ADDR_OFFSET) + 24'({seedid_w_send_y, 7'b0} + {seedid_w_send_y, 5'b0}) + 24'(seedid_w_send_x); // * 160 as shifts (DSP too slow)
                     memreq_din_o  = seedid_w_dout_i;
                     if (seedid_w_word_cnt_q == '0) begin
                         case (seedid_w_tile_x_q[2:1])
