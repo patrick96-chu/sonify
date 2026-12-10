@@ -26,13 +26,19 @@ module jfa_miss_table (
 );
 
     localparam MISS_DEPTH = 16;
+    localparam LOG_DEPTH = $clog2(MISS_DEPTH);
 
     logic           [15:0] seeds_q [MISS_DEPTH-1:0], seeds_d [MISS_DEPTH-1:0];
     logic [MISS_DEPTH-1:0] valid_q, valid_d;
 
+    logic    [LOG_DEPTH:0] cnt_q, cnt_d;
+
     logic [MISS_DEPTH-1:0] lookup_hit_q, lookup_hit_d;
     logic [MISS_DEPTH-1:0] remove_hit;
     logic [MISS_DEPTH-1:0] insert_sel;
+
+    assign full_o = (cnt_q == (LOG_DEPTH+1)'(MISS_DEPTH));
+    assign empty_o = (cnt_q == '0);
 
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
@@ -40,15 +46,13 @@ module jfa_miss_table (
             lookup_hit_q <= '0;
             lookup_hit_o <= '0;
 
-            full_o       <= '0;
-            empty_o      <= 1'b1;
+            cnt_q        <= '0;
         end else begin
             valid_q      <= valid_d;
             lookup_hit_q <= lookup_hit_d;
             lookup_hit_o <= |lookup_hit_q;
 
-            full_o       <= &valid_d;
-            empty_o      <= ~(|valid_d);
+            cnt_q        <= cnt_d;
         end
 
         seeds_q <= seeds_d;
@@ -86,6 +90,11 @@ module jfa_miss_table (
                 valid_d[i] = 1'b1;
             end
         end
+
+        cnt_d = cnt_q;
+        if (insert_v_i && !remove_v_i) cnt_d = cnt_q + (LOG_DEPTH+1)'(1);
+        else if (!insert_v_i && remove_v_i) cnt_d = cnt_q - (LOG_DEPTH+1)'(1);
+
     end
 endmodule
 
