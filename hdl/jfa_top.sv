@@ -156,14 +156,15 @@ module jfa_top
         for (t = 0; t < 2; t++) begin
             logic is_active;
             assign is_active = active_table_q == 1'(t);
-
+            logic rst_q;
+            always_ff @(posedge clk_i) rst_q <= rst_i || (new_tile_a && !is_active);
             jfa_seed_table #(
                 .WAYS    (JFA_TABLE_WAYS),
                 .SETS    (JFA_TABLE_SETS),
                 .CAM_SIZE(JFA_CAM_SIZE)
             ) seed_table (
                 .clk_i,
-                .rst_i            (rst_i || (new_tile_a && !is_active)),
+                .rst_i            (rst_q),
                 .ready_o          (table_ready[t]),
                 .idle_o           (table_idle[t]),
 
