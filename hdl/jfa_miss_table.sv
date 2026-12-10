@@ -34,18 +34,21 @@ module jfa_miss_table (
     logic [MISS_DEPTH-1:0] remove_hit;
     logic [MISS_DEPTH-1:0] insert_sel;
 
-    assign full_o = &valid_q;
-    assign empty_o = ~(|valid_q);
-
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
             valid_q      <= '0;
             lookup_hit_q <= '0;
             lookup_hit_o <= '0;
+
+            full_o       <= '0;
+            empty_o      <= 1'b1;
         end else begin
             valid_q      <= valid_d;
             lookup_hit_q <= lookup_hit_d;
             lookup_hit_o <= |lookup_hit_q;
+
+            full_o       <= &valid_d;
+            empty_o      <= ~(|valid_d);
         end
 
         seeds_q <= seeds_d;
