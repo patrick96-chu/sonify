@@ -48,6 +48,13 @@ module sonify_mem_adapter
     assign response_offset = pending_q ? offset_q : bit_offset;
     assign response_kind = pending_q ? kind_q : kind_i;
     assign response_write = pending_q ? write_q : write_i;
+    
+    logic [32:0] q5_prod;
+    logic [15:0] q5;
+    logic [2:0]  r5;
+    assign q5_prod = index_i * 17'd104858;
+    assign q5 = q5_prod >> 19;
+    assign r5 = index_i - q5 * 5;
 
     always_comb begin
         memreq_addr_o = 0;
@@ -62,8 +69,8 @@ module sonify_mem_adapter
                 bit_offset = index_i[0] ? 96 : 32;
             end
             MEM_TARGET: begin
-                memreq_addr_o = target_addr_i + 24'(index_i / 5);
-                bit_offset = 7'((index_i % 5) * 24);
+                memreq_addr_o = target_addr_i + 24'(q5);
+                bit_offset = 7'(r5 * 24);
             end
             default: begin end
         endcase
