@@ -519,7 +519,7 @@ module top_level
         .rst_i(sys_rst_controller),
         .valid_i(start_sonify),
         .ready_o(sonify_ready),
-        .iterations_i({8'b0, sw_iter_buf[1], 16'b0}),
+        .iterations_i({sw_iter_buf[1], 13'b0}),
         .target_addr_i(TARGET_ADDR_OFFSET),
         .ready_i(1'b1),
         .valid_o(sonify_valid),
