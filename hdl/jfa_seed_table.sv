@@ -156,6 +156,7 @@ module jfa_seed_table #(
     typedef enum logic [3:0] {INIT, IDLE, PF_LOOKUP, PF_LOOKUP_2, PF_LOOKUP_3, PF_CHECK, PF_REQ, FILL_LOOKUP, FILL_LOOKUP_2, FILL_LOOKUP_3, FILL_CHECK} seed_table_s;
 
     seed_table_s   state_q, state_d;
+    logic [WAYS-1:0] hash_table_bank_hit;
     logic   [71:0] hash_table_dout_q, hash_table_dout_d;
     logic          pf_req_pend_q, pf_req_pend_d;
     logic   [15:0] prefetch_seed_q, prefetch_seed_d;
@@ -328,13 +329,13 @@ module jfa_seed_table #(
         endcase
 
         // generic read cycle 4: mux banks
+        hash_table_bank_hit = '0;
         hash_table_dout_d = '0;
         miss_bank_d = (WAYS+1)'(1) << WAYS;
         miss_addr_d = req_addr_q3;
         for (int b = WAYS - 1; b >= 0; b--) begin
-            if (doutb[b][15:0] == req_addr_q3 && doutb[b][47]) begin
-                hash_table_dout_d = doutb[b];
-            end
+            hash_table_bank_hit[b] = doutb[b][15:0] == req_addr_q3 && doutb[b][47];
+            hash_table_dout_d |= doutb[b] & {72{hash_table_bank_hit[b]}};
 
             if (!doutb[b][47]) begin
                 miss_bank_d = (WAYS+1)'(1) << b;

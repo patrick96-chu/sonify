@@ -18,11 +18,12 @@ module resolution_reducer #(parameter HRES=1280, parameter VRES=720, parameter S
     localparam int SUM_W = 8 + 2 * S_W;
     localparam int DEPTH = 1 << $clog2(HRES / SCALE);
     // fifo:
-    logic fifo_busy, fifo_rd_en, fifo_wr_en;
+    logic fifo_busy, fifo_rd_en, fifo_wr_en, frame_start;
+    assign frame_start = data_v_i && h_count_i == 0 && v_count_i == 0;
     logic [3 * SUM_W - 1:0] fifo_din, fifo_dout;
     xpm_fifo_sync_wrapper #(.DEPTH(DEPTH), .WIDTH(3 * SUM_W)) sums (
         .clk_i(clk),
-        .rst_i(rst),
+        .rst_i(rst || frame_start),
         .rst_busy_o(fifo_busy),
         .wr_en_i(fifo_wr_en),
         .din_i(fifo_din),
@@ -34,7 +35,7 @@ module resolution_reducer #(parameter HRES=1280, parameter VRES=720, parameter S
     assign {above[2], above[1], above[0]} = fifo_dout;
     // wait for first pixel:
     logic active, valid, valid_1;
-    assign valid = data_v_i && !fifo_busy && (active || (h_count_i == 0 && v_count_i == 0));
+    assign valid = data_v_i && (active || (frame_start && !fifo_busy));
     // sum SCALE pixels along the row:
     logic fc, lc, fr, lr;
     assign fc = (h_count_i[S_W - 1:0] == 0);
