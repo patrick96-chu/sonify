@@ -158,19 +158,26 @@ module top_level
     logic [CLIENTS - 1:0] memreq_en;
     logic [CLIENTS - 1:0] memreq_we;
     logic [23:0]          memreq_addr [CLIENTS - 1:0];
+    logic [15:0]          memreq_aux_req [CLIENTS - 1:0];
     logic [127:0]         memreq_din [CLIENTS - 1:0];
     logic [15:0]          memreq_sel [CLIENTS - 1:0];
     logic [CLIENTS - 1:0] memreq_busy;
     logic [CLIENTS - 1:0] memreq_ack;
     logic [127:0]         memreq_dout;
+    logic [15:0]          memreq_aux_resp;
+
+    assign memreq_aux_req[1] = '0;
+    assign memreq_aux_req[2] = '0;
 
     logic         wb_stb;
     logic         wb_we;
     logic [23:0]  wb_addr;
+    logic [15:0]  wb_aux_req;
     logic [127:0] wb_wdata;
     logic [15:0]  wb_sel;
     logic         wb_stall;
     logic         wb_ack;
+    logic [15:0]  wb_aux_resp;
     logic [127:0] wb_rdata;
 
     dram_arbiter #(
@@ -182,19 +189,23 @@ module top_level
         .memreq_en_i(memreq_en),
         .memreq_we_i(memreq_we),
         .memreq_addr_i(memreq_addr),
+        .memreq_aux_i(memreq_aux_req),
         .memreq_din_i(memreq_din),
         .memreq_sel_i(memreq_sel),
         .memreq_busy_o(memreq_busy),
         .memreq_ack_o(memreq_ack),
+        .memreq_aux_o(memreq_aux_resp),
         .memreq_dout_o(memreq_dout),
         .wb_cyc(), // UberDDR3's i_wb_cyc is tied to 1, like lab07
         .wb_stb(wb_stb),
         .wb_we(wb_we),
         .wb_addr(wb_addr),
+        .wb_aux_o(wb_aux_req),
         .wb_wdata(wb_wdata),
         .wb_sel(wb_sel),
         .wb_stall(wb_stall),
         .wb_ack(wb_ack),
+        .wb_aux_i(wb_aux_resp),
         .wb_rdata(wb_rdata)
     );
 
@@ -228,14 +239,14 @@ module top_level
         .i_wb_addr(wb_addr), //burst-addressable {row,bank,col}
         .i_wb_data(wb_wdata), //write data, for a 4:1 controller data width is 8 times the number of pins on the device
         .i_wb_sel(wb_sel), //byte strobe for write (1 = write the byte)
-        .i_aux(16'(wb_we)), //for AXI-interface compatibility (given upon strobe)
+        .i_aux(wb_aux_req), //for AXI-interface compatibility (given upon strobe)
 
         // Outputs
         .o_wb_stall(wb_stall), //1 = busy, cannot accept requests
         .o_wb_ack(wb_ack), //1 = read/write request has completed
         .o_wb_err(), //1 = Error due to ECC double bit error (fixed to 0 if WB_ERROR = 0)
         .o_wb_data(wb_rdata), //read data, for a 4:1 controller data width is 8 times the number of pins on the device
-        .o_aux(),
+        .o_aux(wb_aux_resp),
 
         // DDR3 I/O Interface
         .o_ddr3_clk_p(ddr3_clk_p),
@@ -396,10 +407,12 @@ module top_level
         .memreq_en_o(memreq_en[0]),
         .memreq_we_o(memreq_we[0]),
         .memreq_addr_o(memreq_addr[0]),
+        .memreq_aux_o(memreq_aux_req[0]),
         .memreq_din_o(memreq_din[0]),
         .memreq_sel_o(memreq_sel[0]),
         .memreq_busy_i(memreq_busy[0]),
         .memreq_ack_i(memreq_ack[0]),
+        .memreq_aux_i(memreq_aux_resp),
         .memreq_dout_i(memreq_dout),
 
         .h_clk_i(clk_pixel),
