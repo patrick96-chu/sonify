@@ -179,7 +179,7 @@ module top_level
     logic [127:0]         memreq_dout;
     logic [15:0]          memreq_aux_resp;
 
-    assign memreq_aux_req[1] = '0;
+    assign memreq_aux_req[0] = '0;
     assign memreq_aux_req[2] = '0;
 
     logic         wb_stb;
@@ -560,14 +560,14 @@ module top_level
         .animation_display_input_i(animation_display_input),
         .animation_start_i(animation_start),
 
-        .memreq_en_o(memreq_en[0]),
-        .memreq_we_o(memreq_we[0]),
-        .memreq_addr_o(memreq_addr[0]),
-        .memreq_aux_o(memreq_aux_req[0]),
-        .memreq_din_o(memreq_din[0]),
-        .memreq_sel_o(memreq_sel[0]),
-        .memreq_busy_i(memreq_busy[0]),
-        .memreq_ack_i(memreq_ack[0]),
+        .memreq_en_o(memreq_en[1]),
+        .memreq_we_o(memreq_we[1]),
+        .memreq_addr_o(memreq_addr[1]),
+        .memreq_aux_o(memreq_aux_req[1]),
+        .memreq_din_o(memreq_din[1]),
+        .memreq_sel_o(memreq_sel[1]),
+        .memreq_busy_i(memreq_busy[1]),
+        .memreq_ack_i(memreq_ack[1]),
         .memreq_aux_i(memreq_aux_resp),
         .memreq_dout_i(memreq_dout),
 
