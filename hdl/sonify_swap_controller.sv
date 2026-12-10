@@ -8,8 +8,6 @@ module sonify_swap_controller (
     input  logic        rst_i,
     input  logic        valid_i,
     output logic        ready_o,
-    input  logic [15:0] id_a_i,
-    input  logic [15:0] id_b_i,
     input  logic        ready_i,
     output logic        valid_o,
     output logic        swapped_o,
@@ -27,8 +25,9 @@ module sonify_swap_controller (
     localparam logic [1:0] MEM_PERM   = 0;
     localparam logic [1:0] MEM_SOURCE = 1;
     localparam logic [1:0] MEM_TARGET = 2;
-    typedef enum logic [2:0] {
+    typedef enum logic [3:0] {
         IDLE,
+        GET_PAIR,
         READ_REQ,
         READ_WAIT,
         EVAL_REQ,
@@ -43,15 +42,27 @@ module sonify_swap_controller (
     logic   [2:0]  read_step_q;
     logic          write_second_q;
     logic          swapped_q;
+    logic          pair_valid, pair_ready;
+    logic   [15:0] pair_a, pair_b;
     assign ready_o = !rst_i && (state_q == IDLE);
     assign valid_o = !rst_i && (state_q == RESULT);
     assign swapped_o = swapped_q;
+    assign pair_ready = !rst_i && (state_q == GET_PAIR);
     assign mem_req_valid_o = !rst_i &&
                             ((state_q == READ_REQ) ||
                              (state_q == WRITE_REQ));
     assign mem_rsp_ready_o = !rst_i &&
                             ((state_q == READ_WAIT) ||
                              (state_q == WRITE_WAIT));
+
+    sonify_pair_sampler pair_sampler_inst (
+        .clk_i   (clk_i),
+        .rst_i   (rst_i),
+        .ready_i (pair_ready),
+        .valid_o (pair_valid),
+        .id_a_o  (pair_a),
+        .id_b_o  (pair_b)
+    );
 
     always_comb begin
         mem_write_o = 1'b0;
@@ -123,8 +134,13 @@ module sonify_swap_controller (
             case (state_q)
                 IDLE: begin
                     if (valid_i && ready_o) begin
-                        id_a_q <= id_a_i;
-                        id_b_q <= id_b_i;
+                        state_q <= GET_PAIR;
+                    end
+                end
+                GET_PAIR: begin
+                    if (pair_valid && pair_ready) begin
+                        id_a_q <= pair_a;
+                        id_b_q <= pair_b;
                         read_step_q <= 0;
                         state_q <= READ_REQ;
                     end

@@ -21,8 +21,9 @@ def sim_runner(source_func, hdl_toplevel, test_module, parameters={}):
         sources=sources,
         includes=includes,
         hdl_toplevel=hdl_toplevel,
+        build_dir=proj_path / "sim" / "sim_build" / hdl_toplevel,
         always=True,
-        build_args=["-Wall", "--trace", "--trace-structs"],
+        build_args=["-Wall", "--trace", "--trace-structs"] if sim == "verilator" else [],
         parameters=parameters,
         timescale = ('1ns','1ps'),
         waves=True
@@ -92,6 +93,39 @@ def sim_animation_schedule():
     parameters = {}
 
     sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
+def sim_sonify():
+    def source_func(hdl_dir):
+        return sorted(hdl_dir.glob('sonify*.sv'))
+
+    hdl_toplevel = 'sonify'
+    test_module = 'sim_sonify'
+    parameters = {'USE_HUNGARIAN': int(os.getenv('SONIFY_HUNGARIAN', '0'))}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
+def sim_sonify_mem_adapter():
+    def source_func(hdl_dir):
+        return [hdl_dir / 'sonify_mem_adapter.sv']
+
+    hdl_toplevel = 'sonify_mem_adapter'
+    test_module = 'sim_sonify_mem_adapter'
+
+    sim_runner(source_func, hdl_toplevel, test_module)
+
+def sim_sonify_arbiter():
+    def source_func(hdl_dir):
+        sources = sorted(hdl_dir.glob('sonify*.sv'))
+        sources += [hdl_dir / 'dram_arbiter.sv', hdl_dir / 'command_fifo.sv']
+        sources += [hdl_dir.parent / 'sim' / 'tests' / 'sonify_arbiter_tb.sv']
+        return sources
+
+    hdl_toplevel = 'sonify_arbiter_tb'
+    test_module = 'sim_sonify'
+    parameters = {'USE_HUNGARIAN': int(os.getenv('SONIFY_HUNGARIAN', '0'))}
+
+    sim_runner(source_func, hdl_toplevel, test_module, parameters)
+
 if __name__ == "__main__":
     modules = {
         name[4:]: func
