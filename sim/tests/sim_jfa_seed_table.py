@@ -8,6 +8,7 @@ from cocotb.triggers import ClockCycles, RisingEdge, FallingEdge, ReadOnly
 log = logging.getLogger("output")
 log.setLevel("DEBUG")
 
+READ_LATENCY = 4
 ACK_LATENCY = 10
 
 async def mem_model(dut, seed_data):
@@ -103,31 +104,25 @@ async def test_random(dut):
         await ReadOnly()
         assert dut.ready_o.value
 
-        if (i > 1):
+        if (i > READ_LATENCY - 1):
             data_out = (int(dut.lookup_data_o.value) >> 16)
             assert (data_out >> 31) & 1
-            assert ((data_out & (2 ** 31 - 1)) | (((data_out >> 32) & (2 ** 24 - 1)) << 31)) == seed_data[input_tile[i-2]]
+            assert ((data_out & (2 ** 31 - 1)) | (((data_out >> 32) & (2 ** 24 - 1)) << 31)) == seed_data[input_tile[i-READ_LATENCY]]
 
         await FallingEdge(dut.clk_i)
         dut.lookup_seed_v_i.value   = 1
         dut.lookup_seed_i.value     = seed_in
 
-    await RisingEdge(dut.clk_i)
-    await ReadOnly()
-    assert dut.ready_o.value
-    data_out = (int(dut.lookup_data_o.value) >> 16)
-    assert (data_out >> 31) & 1
-    assert ((data_out & (2 ** 31 - 1)) | (((data_out >> 32) & (2 ** 24 - 1)) << 31)) == seed_data[input_tile[64*64-2]]
+    for post_cycle in range(READ_LATENCY):
+        await RisingEdge(dut.clk_i)
+        await ReadOnly()
+        assert dut.ready_o.value
+        data_out = (int(dut.lookup_data_o.value) >> 16)
+        assert (data_out >> 31) & 1
+        assert ((data_out & (2 ** 31 - 1)) | (((data_out >> 32) & (2 ** 24 - 1)) << 31)) == seed_data[input_tile[64*64-READ_LATENCY+post_cycle]]
 
-    await FallingEdge(dut.clk_i)
-    dut.lookup_seed_v_i.value   = 0
-
-    await RisingEdge(dut.clk_i)
-    await ReadOnly()
-    assert dut.ready_o.value
-    data_out = (int(dut.lookup_data_o.value) >> 16)
-    assert (data_out >> 31) & 1
-    assert ((data_out & (2 ** 31 - 1)) | (((data_out >> 32) & (2 ** 24 - 1)) << 31)) == seed_data[input_tile[64*64-1]]
+        await FallingEdge(dut.clk_i)
+        dut.lookup_seed_v_i.value   = 0
 
 # @cocotb.test()
 # async def test_missing(dut):

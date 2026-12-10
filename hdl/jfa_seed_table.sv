@@ -3,7 +3,7 @@
 Hash table mapping seedID[15:0] to {RGB[71:48], valid[47], Y[46:32], X[31:16], seedID[15:0]}.
 Resets upon new tile.
 Overflow behavior: assert overflow flag. Missing seed on lookup returns invalid data.
-Lookup guaranteed 2 cycle latency.
+Lookup guaranteed 4 cycle latency.
 
 Software benchmark (4-way x 512-set table) on test animation:
 Overflows / Tile, Mean: 0.03028846153846154
@@ -45,9 +45,15 @@ module jfa_seed_table #(
     output logic        error_o                 // illegal operations, unexpected states
 );
 
+// register directly before lookup
+    logic     [15:0] req_addr_q, req_addr_d;
+    always_ff @(posedge clk_i) begin
+        req_addr_q <= req_addr_d;
+    end
+
 // hash table banks
     logic [WAYS-1:0] rst_done;
-    logic     [15:0] addra, addrb, addrb_q;
+    logic     [15:0] addra;
     logic [WAYS-1:0] wea;
     logic     [71:0] doutb [WAYS-1:0];
     genvar bank;
@@ -62,15 +68,25 @@ module jfa_seed_table #(
                 .addra_i(addra),
                 .wea_i  (wea[bank]),
                 .dina_i (fill_data_q),
-                .addrb_i(addrb),
+                .addrb_i(req_addr_q),
                 .doutb_o(doutb[bank])
             );
         end
     endgenerate
 
+    logic [15:0] req_addr_q3;
+    pipeliner #(
+        .WIDTH (16),
+        .STAGES(2)
+    ) req_addr_2 (
+        .clk_i,
+        .rst_i,
+        .data_d(req_addr_q),
+        .data_q(req_addr_q3)
+    );
+
 
 // CAM
-    logic [15:0] cam_addr;
     logic        cam_wen;
     logic [71:0] cam_dout;
     logic        cam_full;
@@ -80,7 +96,7 @@ module jfa_seed_table #(
     ) cam (
         .clk_i,
         .rst_i,
-        .addr_i (cam_addr),
+        .addr_i (req_addr_q),
         .write_addr_i(miss_addr_q),
         .wen_i  (cam_wen),
         .din_i  (fill_data_q),
@@ -89,6 +105,16 @@ module jfa_seed_table #(
         .error_o(cam_error)
     );
 
+    logic [71:0] cam_dout_q;
+    pipeliner #(
+        .WIDTH (72),
+        .STAGES(1)
+    ) cam_dout_1 (
+        .clk_i,
+        .rst_i,
+        .data_d(cam_dout),
+        .data_q(cam_dout_q)
+    );
 
 // Miss table
     logic        miss_table_lookup_hit;
@@ -101,7 +127,7 @@ module jfa_seed_table #(
         .clk_i,
         .rst_i,
 
-        .lookup_seed_i(prefetch_seed_i),
+        .lookup_seed_i(req_addr_q),
         .lookup_hit_o (miss_table_lookup_hit),
 
         .insert_v_i   (miss_table_insert_v),
@@ -114,9 +140,20 @@ module jfa_seed_table #(
         .empty_o(miss_table_empty)
     );
 
+    logic miss_table_lookup_hit_q;
+    pipeliner #(
+        .WIDTH (1),
+        .STAGES(1)
+    ) miss_table_lookup_hit_1 (
+        .clk_i,
+        .rst_i,
+        .data_d(miss_table_lookup_hit),
+        .data_q(miss_table_lookup_hit_q)
+    );
+
 
 // main logic
-    typedef enum logic [3:0] {INIT, IDLE, PF_LOOKUP, PF_CHECK, PF_REQ, FILL_LOOKUP, FILL_CHECK} seed_table_s;
+    typedef enum logic [3:0] {INIT, IDLE, PF_LOOKUP, PF_LOOKUP_2, PF_LOOKUP_3, PF_CHECK, PF_REQ, FILL_LOOKUP, FILL_LOOKUP_2, FILL_LOOKUP_3, FILL_CHECK} seed_table_s;
 
     seed_table_s   state_q, state_d;
     logic   [71:0] hash_table_dout_q, hash_table_dout_d;
@@ -144,7 +181,6 @@ module jfa_seed_table #(
         end
 
         hash_table_dout_q   <= hash_table_dout_d;
-        addrb_q             <= addrb;
 
         prefetch_seed_q     <= prefetch_seed_d;
         fill_seed_q         <= fill_seed_d;
@@ -180,10 +216,9 @@ module jfa_seed_table #(
 
         addra       = '0;
         wea         = '0;
-        addrb       = lookup_seed_i;
+        req_addr_d  = lookup_seed_i;
 
         cam_wen     = '0;
-        cam_addr    = lookup_seed_i;
 
         miss_data_r_o = '0;
         miss_table_remove_v = '0;
@@ -200,8 +235,7 @@ module jfa_seed_table #(
                     // process miss seed data
                     miss_data_r_o = 1'b1;
 
-                    addrb = miss_data_seed_i;
-                    cam_addr = miss_data_seed_i;
+                    req_addr_d = miss_data_seed_i;
 
                     fill_seed_d = miss_data_seed_i;
                     fill_data_d = miss_data_i;
@@ -209,8 +243,7 @@ module jfa_seed_table #(
                     state_d = FILL_LOOKUP;
                 end else if (prefetch_seed_v_i) begin
                     // process prefetch request
-                    addrb = prefetch_seed_i;
-                    cam_addr = prefetch_seed_i;
+                    req_addr_d = prefetch_seed_i;
 
                     prefetch_seed_d = prefetch_seed_i;
 
@@ -219,12 +252,20 @@ module jfa_seed_table #(
             end
 
             PF_LOOKUP: begin
-                // waiting for lookup muxing
+                // waiting for lookup 1
+                state_d = PF_LOOKUP_2;
+            end
+            PF_LOOKUP_2: begin
+                // waiting for lookup 2
+                state_d = PF_LOOKUP_3;
+            end
+            PF_LOOKUP_3: begin
+                // waiting for lookup 3
                 state_d = PF_CHECK;
             end
 
             PF_CHECK: begin
-                if (hash_table_dout_q[47] || cam_dout[47] || miss_table_lookup_hit) begin
+                if (hash_table_dout_q[47] || cam_dout_q[47] || miss_table_lookup_hit_q) begin
                     // seed already exists or is already being requested
                     state_d = IDLE;
                 end else begin
@@ -242,8 +283,7 @@ module jfa_seed_table #(
                     // must handle a missed seed fill first
                     miss_data_r_o = 1'b1;
 
-                    addrb = miss_data_seed_i;
-                    cam_addr = miss_data_seed_i;
+                    req_addr_d = miss_data_seed_i;
 
                     fill_seed_d = miss_data_seed_i;
                     fill_data_d = miss_data_i;
@@ -253,12 +293,20 @@ module jfa_seed_table #(
             end
 
             FILL_LOOKUP: begin
-                // waiting for lookup muxing
+                // waiting for lookup 1
+                state_d = FILL_LOOKUP_2;
+            end
+            FILL_LOOKUP_2: begin
+                // waiting for lookup 2
+                state_d = FILL_LOOKUP_3;
+            end
+            FILL_LOOKUP_3: begin
+                // waiting for lookup 3
                 state_d = FILL_CHECK;
             end
 
             FILL_CHECK: begin
-                error_exist_miss_seed = hash_table_dout_q[47] || cam_dout[47];
+                error_exist_miss_seed = hash_table_dout_q[47] || cam_dout_q[47];
 
                 if (miss_bank_q[WAYS] && cam_full) begin
                     overflow_d = 1'b1;
@@ -268,7 +316,6 @@ module jfa_seed_table #(
                 addra    = miss_addr_q;
                 wea      = miss_bank_q[WAYS-1:0];
 
-                cam_addr = miss_addr_q;
                 cam_wen  = miss_bank_q[WAYS] && !cam_full;
 
                 miss_table_remove_v = 1'b1;
@@ -280,12 +327,12 @@ module jfa_seed_table #(
             default: state_d = IDLE;
         endcase
 
-        // generic read cycle 1: mux banks
+        // generic read cycle 4: mux banks
         hash_table_dout_d = '0;
         miss_bank_d = (WAYS+1)'(1) << WAYS;
-        miss_addr_d = addrb_q;
+        miss_addr_d = req_addr_q3;
         for (int b = WAYS - 1; b >= 0; b--) begin
-            if (doutb[b][15:0] == addrb_q && doutb[b][47]) begin
+            if (doutb[b][15:0] == req_addr_q3 && doutb[b][47]) begin
                 hash_table_dout_d = doutb[b];
             end
 
@@ -297,7 +344,7 @@ module jfa_seed_table #(
         // if regular lookup, present data at output
         // if miss, just output invalid
         lookup_data_o = hash_table_dout_q[47] ? hash_table_dout_q :
-                        cam_dout[47] ? cam_dout :
+                        cam_dout_q[47] ? cam_dout_q :
                         {56'b0, 16'hFFFF};
     end
 
