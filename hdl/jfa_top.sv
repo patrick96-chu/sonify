@@ -29,9 +29,13 @@ module jfa_top
     input   wire [15:0] prefetch_dout_i,
     output logic        prefetch_rd_en_o,
 
-    output logic        miss_req_o,
+    output logic        miss_req_v_o,
+    input   wire        miss_req_r_i,
     output logic [15:0] miss_seed_o,
+
     input   wire        miss_data_v_i,
+    output logic        miss_data_r_o,
+    input   wire [15:0] miss_data_seed_i,
     input   wire [54:0] miss_data_i,
 
     input  wire         seed_word_empty_i,
@@ -138,8 +142,10 @@ module jfa_top
     // assume active_table_q does not change while table operations are processing
     logic        active_table_q, active_table_d;
     logic  [1:0] table_ready;
-    logic  [1:0] miss_req;
+    logic  [1:0] table_idle;
+    logic  [1:0] miss_req_v;
     logic [15:0] miss_seed [1:0];
+    logic  [1:0] miss_data_r;
     logic [15:0] lookup_seed;
     logic [71:0] lookup_cand [1:0], lookup_data;
     logic  [1:0] overflow;
@@ -159,13 +165,18 @@ module jfa_top
                 .clk_i,
                 .rst_i            (rst_i || (new_tile_a && !is_active)),
                 .ready_o          (table_ready[t]),
+                .idle_o           (table_idle[t]),
 
                 .prefetch_seed_v_i(prefetch_seed_a && !is_active && prefetch_need),
                 .prefetch_seed_i  (prefetch_dout_i),
 
-                .miss_req_o       (miss_req[t]),
+                .miss_req_v_o     (miss_req_v[t]),
+                .miss_req_r_i     (miss_req_r_i && !is_active),
                 .miss_seed_o      (miss_seed[t]),
+
                 .miss_data_v_i    (miss_data_v_i && !is_active),
+                .miss_data_r_o    (miss_data_r[t]),
+                .miss_data_seed_i (miss_data_seed_i),
                 .miss_data_i      (miss_data_i),
 
                 .lookup_seed_v_i  (lookup_seed_v_q && is_active),
@@ -178,12 +189,11 @@ module jfa_top
         end
     endgenerate
 
-    always_comb begin
-        miss_req_o  = |miss_req;
-        miss_seed_o = active_table_q ? miss_seed[0] : miss_seed[1];
-        lookup_data = active_table_q ? lookup_cand[1] : lookup_cand[0];
-        overflow_o  = |overflow;
-    end
+    assign miss_req_v_o  = miss_req_v[~active_table_q];
+    assign miss_seed_o   = miss_seed[~active_table_q];
+    assign miss_data_r_o = miss_data_r[~active_table_q];
+    assign lookup_data   = lookup_cand[active_table_q];
+    assign overflow_o    = |overflow;
 
 
 
@@ -227,7 +237,7 @@ module jfa_top
     end
 
     logic prefetch_tile_a;
-    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_ready[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
+    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_idle[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
 
     logic doing_pass;
     logic error_underflow, error_input_size, error_inter_overflow;
@@ -277,7 +287,7 @@ module jfa_top
 
             PASS_4: begin
                 error_underflow = (orig_cnt_q > '0) && input_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_ready[active_table_q] && !input_empty && !input_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !input_empty && !input_rst_busy;
                 lookup_seed = input_dout;
 
                 if (lookup_seed_v_d) begin
@@ -305,7 +315,7 @@ module jfa_top
 
             PASS_2: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_ready[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
                 lookup_seed = inter_dout;
 
                 if (lookup_seed_v_d) begin
@@ -332,7 +342,7 @@ module jfa_top
 
             PASS_1: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_ready[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d = orig_cnt_q - CELL_CNT_WIDTH'(1);
@@ -353,7 +363,7 @@ module jfa_top
 
             RGB: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_ready[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d = orig_cnt_q - CELL_CNT_WIDTH'(1);

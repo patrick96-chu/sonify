@@ -28,10 +28,12 @@ module animation_schedule
     output logic        memreq_en_o,
     output logic        memreq_we_o,
     output logic [23:0] memreq_addr_o,
+    output logic [15:0] memreq_aux_o,
     output logic[127:0] memreq_din_o,
     output logic [15:0] memreq_sel_o,
     input   wire        memreq_busy_i,
     input   wire        memreq_ack_i,
+    input   wire [15:0] memreq_aux_i,
     input   wire[127:0] memreq_dout_i,
 
     output logic        destid_r_wr_en_o,
@@ -51,10 +53,12 @@ module animation_schedule
     output logic        seedid_r_align_wr_en_o,
     output logic[127:0] seedid_r_align_din_o,
 
-    input   wire        sddata_r_req_i,
-    input   wire [15:0] sddata_r_seed_i,
-    output logic        sddata_r_data_v_o,
-    output logic [54:0] sddata_r_data_o,
+    input   wire        sddata_r_req_empty_i,
+    output logic        sddata_r_req_rd_en_o,
+    input   wire [15:0] sddata_r_req_dout_i,
+
+    output logic        sddata_r_data_wr_en_o,
+    output logic [70:0] sddata_r_data_din_o,
 
     output logic        seedid_w_rd_en_o,
     input   wire[127:0] seedid_w_dout_i,
@@ -89,7 +93,7 @@ module animation_schedule
     assign req_pixrgb_r = !first_animation_q && pixrgb_r_prog_empty_i  && (pixrgb_r_brst_cnt_q < 10'd720);
     assign req_intpol_w = (frame_state_q == FRAME_INTPOL) && intpol_w_prog_full_i && (intpol_w_brst_offset_q < 15'd28800);
     assign req_destid_r = (frame_state_q == FRAME_INTPOL) && destid_r_prog_empty_i && (destid_r_brst_offset_q < 13'd7200);
-    assign req_sddata_r = (frame_state_q == FRAME_JFA) && (sddata_r_req_q || sddata_r_req_i);
+    assign req_sddata_r = (frame_state_q == FRAME_JFA) && !sddata_r_req_empty_i;
     assign req_seedid_w = (frame_state_q == FRAME_JFA) && seedid_w_prog_full_i && (seedid_w_tile_y_q < 10'd750);
     assign req_pixrgb_w = (frame_state_q == FRAME_JFA) && pixrgb_w_prog_full_i && (pixrgb_w_tile_y_q < 10'd750);
     assign req_seedid_r = (frame_state_q == FRAME_JFA) && new_tile_r_i && (seedid_r_tile_y_q < 10'd750);
@@ -133,12 +137,9 @@ module animation_schedule
     assign seedid_r_align_offset_o  = -seedid_r_tile_x_q[2:0];
     assign seedid_r_align_din_o     = memreq_ack_i ? memreq_dout_i : (seedid_r_send_in_frame ? {{4{seedid_r_init_seed + 16'd1}}, {4{seedid_r_init_seed}}} : {8{16'hFFFF}});
 
-    // SDDATA_R pattern: single blocking lookup. Input only pulses 1 cycle, so register it first.
-    logic        error_sddata_state_q; // second req while still serving first
-    logic        sddata_r_req_q,  sddata_r_req_d;
-    logic [15:0] sddata_r_seed_q, sddata_r_seed_d;
-
-    assign sddata_r_data_o          = sddata_r_seed_q[0] ? {memreq_dout_i[119:96], memreq_dout_i[94:64]} : {memreq_dout_i[55:32], memreq_dout_i[30:0]};
+    // SDDATA_R pattern: drain whatever is in fifo, up to 16 entries
+    localparam int SDDATA_R_WORD_MAX = 16;
+    assign sddata_r_data_din_o      = {(memreq_aux_i[0] ? {memreq_dout_i[119:96], memreq_dout_i[94:64]} : {memreq_dout_i[55:32], memreq_dout_i[30:0]}), memreq_aux_i};
 
     // SEEDID_W pattern: bursts of 7 x 50 words (1 tile)
     localparam int SEEDID_W_WORD_MAX = 350;
@@ -197,9 +198,6 @@ module animation_schedule
         seedid_r_row_cnt_q      <= rst_i ? -7'sd7 : seedid_r_row_cnt_d;
         seedid_r_tile_y_q       <= rst_i ? '0 : seedid_r_tile_y_d;
 
-        sddata_r_req_q          <= rst_i ? '0 : sddata_r_req_d;
-        sddata_r_seed_q         <= rst_i ? '0 : sddata_r_seed_d;
-
         seedid_w_word_cnt_q     <= rst_i ? '0 : seedid_w_word_cnt_d;
         seedid_w_tile_x_q       <= rst_i ? '0 : seedid_w_tile_x_d;
         seedid_w_row_cnt_q      <= rst_i ? '0 : seedid_w_row_cnt_d;
@@ -211,8 +209,6 @@ module animation_schedule
         pixrgb_w_tile_y_q       <= rst_i ? '0 : pixrgb_w_tile_y_d;
 
         pixrgb_r_brst_cnt_q     <= rst_i ? '0 : pixrgb_r_brst_cnt_d;
-
-        error_sddata_state_q    <= rst_i ? '0 : (sddata_r_req_i && sddata_r_req_q);
     end
 
     always_comb begin
@@ -230,6 +226,7 @@ module animation_schedule
         memreq_en_o             = '0;
         memreq_we_o             = '0;
         memreq_addr_o           = '0;
+        memreq_aux_o            = '0;
         memreq_din_o            = '0;
         memreq_sel_o            = 16'hFFFF;
 
@@ -251,9 +248,8 @@ module animation_schedule
         seedid_r_tile_y_d       = seedid_r_tile_y_q;
         seedid_r_align_wr_en_o  = '0;
 
-        sddata_r_req_d          = sddata_r_req_i || sddata_r_req_q;
-        sddata_r_seed_d         = (sddata_r_req_i && !sddata_r_req_q) ? sddata_r_seed_i : sddata_r_seed_q;
-        sddata_r_data_v_o       = '0;
+        sddata_r_req_rd_en_o    = '0;
+        sddata_r_data_wr_en_o   = '0;
 
         seedid_w_word_cnt_d     = seedid_w_word_cnt_q;
         seedid_w_tile_x_d       = seedid_w_tile_x_q;
@@ -350,18 +346,22 @@ module animation_schedule
                 end
 
                 SDDATA_R: begin
-                    memreq_en_o   = (burst_send_cnt_q == '0);
+                    memreq_en_o   = burst_send_cnt_q < BRST_CNT_WIDTH'(SDDATA_R_WORD_MAX) && !sddata_r_req_empty_i;
                     memreq_we_o   = '0;
-                    memreq_addr_o = SDDATA_ADDR_OFFSET + 24'(sddata_r_seed_q[15:1]);
+                    memreq_addr_o = SDDATA_ADDR_OFFSET + 24'(sddata_r_req_dout_i[15:1]);
+                    memreq_aux_o  = sddata_r_req_dout_i;
 
                     if (memreq_send_a) begin
                         burst_send_cnt_d = burst_send_cnt_q + BRST_CNT_WIDTH'(1);
+                        sddata_r_req_rd_en_o = 1'b1;
                     end
 
                     if (memreq_ack_i) begin
-                        sddata_r_data_v_o = 1'b1;
-                        sddata_r_req_d = '0;
+                        burst_recv_cnt_d = burst_recv_cnt_q + BRST_CNT_WIDTH'(1);
+                        sddata_r_data_wr_en_o = 1'b1;
+                    end
 
+                    if ((burst_recv_cnt_q == burst_send_cnt_q) && (burst_recv_cnt_q == BRST_CNT_WIDTH'(SDDATA_R_WORD_MAX - 1) || sddata_r_req_empty_i)) begin
                         busy_d = '0;
                     end
                 end
@@ -575,7 +575,7 @@ module animation_schedule
         endcase
     end
 
-    assign error_o = error_sddata_state_q;
+    assign error_o = '0;
 
 endmodule
 
