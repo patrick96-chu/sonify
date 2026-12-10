@@ -41,14 +41,13 @@ module jfa_seed_cam #(
             dout_o          <= '0;
         end else begin
             mem_q           <= mem_d;
-            count_q         <= (wen_i && !write_hit && !full_o) ? (count_q + (LOG_CAM_SIZE+1)'(1)) : count_q;
+            count_q         <= (wen_i && !full_o) ? (count_q + (LOG_CAM_SIZE+1)'(1)) : count_q;
             lookup_match_q  <= lookup_match_d;
             dout_o          <= dout_d;
         end
 
     end
 
-    logic write_hit;
     logic [71:0] dout_d;
 
     assign full_o = count_q == (LOG_CAM_SIZE+1)'(CAM_SIZE);
@@ -61,22 +60,18 @@ module jfa_seed_cam #(
 
         // lookup
         lookup_match_d = '0;
-        write_hit = '0;
 
         for (int i = 0; i < CAM_SIZE; i++) begin
             if (mem_q[i][15:0] == addr_i && mem_q[i][47]) begin
                 lookup_match_d[i] = 1'b1;
             end
 
-            if (mem_q[i][15:0] == write_addr_i && mem_q[i][47]) begin
-                write_hit = 1'b1;
-            end
             dout_d |= mem_q[i] & {72{lookup_match_q[i]}};
         end
 
         // write
         if (wen_i) begin
-            if (write_hit || full_o) begin
+            if (full_o) begin
                 error_o = 1'b1;
             end else begin
                 mem_d[count_q[LOG_CAM_SIZE-1:0]] = {din_i[54:31], 1'b1, din_i[30:0], write_addr_i};
