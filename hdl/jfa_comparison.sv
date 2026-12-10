@@ -27,7 +27,7 @@ module jfa_comparison #(
 
     pipeliner #(
         .WIDTH(1),
-        .STAGES(5)
+        .STAGES(6)
     ) valid_pipe (
         .clk_i,
         .rst_i('0),
@@ -42,8 +42,8 @@ module jfa_comparison #(
     genvar c;
     generate
         for (c = 0; c < 9; c++) begin
-            logic signed [16:0] dx_q;
-            logic signed [15:0] dy_q;
+            logic signed [16:0] dx_q, dx_q2;
+            logic signed [15:0] dy_q, dy_q2;
             (* use_dsp = "yes" *) logic [33:0] dx_sq_q;
             (* use_dsp = "yes" *) logic [31:0] dy_sq_q;
 
@@ -52,7 +52,7 @@ module jfa_comparison #(
 
             pipeliner #(
                 .WIDTH(17),
-                .STAGES(2)
+                .STAGES(3)
             ) seed_pipe (
                 .clk_i,
                 .rst_i(1'b0),
@@ -64,8 +64,11 @@ module jfa_comparison #(
                 dx_q <= $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16+:16]});
                 dy_q <= $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32+:15]});
 
-                dx_sq_q <= dx_q * dx_q;
-                dy_sq_q <= dy_q * dy_q;
+                dx_q2 <= dx_q;
+                dy_q2 <= dy_q;
+
+                dx_sq_q <= dx_q2 * dx_q2;
+                dy_sq_q <= dy_q2 * dy_q2;
 
                 distances_q[c] <= seed_valid_q ? dx_sq_q + {2'b0, dy_sq_q} : '1;
                 seeds_q[c] <= seed_q;
