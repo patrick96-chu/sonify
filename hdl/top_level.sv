@@ -87,7 +87,8 @@ module top_level
     // clocks (from lab07 top_level.sv):
     // clk_controller 83.33 : ddr3 user side, dram_arbiter, animation_top m_clk
     // clk_ddr3(_90) 333.33 : ddr3 phy
-    // clk_camera 200 : animation_top s_clk, ddr3 i_ref_clk
+    // clk_camera 200 : camera, uart, ddr3 i_ref_clk
+    // clk_jfa 166.67 : animation_top s_clk
     // clk_pixel 74.25 : hdmi (animation_top h_clk, hdmi_out), clk_5x for serializers
     logic clk_controller;
     logic clk_ddr3;
@@ -95,6 +96,7 @@ module top_level
     logic clk_camera;
     logic clk_xc;
     logic clk_100_passthrough;
+    logic clk_jfa;
     logic lab06_clk_locked;
     lab06_clk_wiz lcw(
         .reset(btn[0]),
@@ -102,6 +104,7 @@ module top_level
         .clk_camera(clk_camera),
         .clk_xc(clk_xc),
         .clk_passthrough(clk_100_passthrough),
+        .clk_jfa(clk_jfa),
         .clk_controller(clk_controller),
         .clk_ddr3(clk_ddr3),
         .clk_ddr3_90(clk_ddr3_90),
@@ -117,18 +120,10 @@ module top_level
         .reset(1'b0),
         .locked(clk_pixel_locked)
     );
-    logic clk_jfa;
-    logic clk_jfa_locked;
-    jfa_clk_wiz wizard_jfa(
-        .clk_in(clk_100_passthrough),
-        .clk_jfa(clk_jfa),
-        .reset(!lab06_clk_locked),
-        .locked(clk_jfa_locked)
-    );
 
     // resets, synced
     logic sys_rst;
-    assign sys_rst = btn[0] || !lab06_clk_locked || !clk_pixel_locked || !clk_jfa_locked;
+    assign sys_rst = btn[0] || !lab06_clk_locked || !clk_pixel_locked;
 
     logic [1:0] sys_rst_camera_buf = 2'b11;
     logic [1:0] sys_rst_controller_buf = 2'b11;
@@ -555,7 +550,7 @@ module top_level
     end
 
     // animation
-    // s_clk = clk_jfa (180 mhz), m_clk = clk_controller, h_clk = clk_pixel
+    // s_clk = clk_jfa (166.7 mhz), m_clk = clk_controller, h_clk = clk_pixel
     logic display_valid;
     logic pixrgb_r_rd_en;
     logic [127:0] pixrgb_r_dout;

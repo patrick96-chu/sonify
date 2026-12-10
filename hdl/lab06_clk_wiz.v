@@ -77,6 +77,7 @@ module lab06_clk_wiz
   output        clk_camera,
   output        clk_xc,
   output        clk_passthrough,
+  output        clk_jfa,
   // Status and control signals
   input         reset,
   output        locked,
@@ -104,7 +105,7 @@ wire clk_in2_clk_wiz_0;
   wire        clk_camera_clk_wiz_0;
   wire        clk_xc_clk_wiz_0;
   wire        clk_passthrough_clk_wiz_0;
-  wire        clk_out7_clk_wiz_0;
+  wire        clk_jfa_clk_wiz_0;
 
   wire [15:0] do_unused;
   wire        drdy_unused;
@@ -117,7 +118,6 @@ wire clk_in2_clk_wiz_0;
    wire clkout1b_unused;
    wire clkout2b_unused;
    wire clkout3b_unused;
-  wire        clkout6_unused;
   wire        clkfbstopped_unused;
   wire        clkinstopped_unused;
   wire        reset_high;
@@ -155,6 +155,10 @@ wire clk_in2_clk_wiz_0;
     .CLKOUT5_PHASE        (0.000),
     .CLKOUT5_DUTY_CYCLE   (0.500),
     .CLKOUT5_USE_FINE_PS  ("FALSE"),
+    .CLKOUT6_DIVIDE       (6),
+    .CLKOUT6_PHASE        (0.000),
+    .CLKOUT6_DUTY_CYCLE   (0.500),
+    .CLKOUT6_USE_FINE_PS  ("FALSE"),
     .CLKIN1_PERIOD        (10.000))
   mmcm_adv_inst
     // Output clocks
@@ -171,7 +175,7 @@ wire clk_in2_clk_wiz_0;
     .CLKOUT3B            (clkout3b_unused),
     .CLKOUT4             (clk_xc_clk_wiz_0),
     .CLKOUT5             (clk_passthrough_clk_wiz_0),
-    .CLKOUT6             (clkout6_unused),
+    .CLKOUT6             (clk_jfa_clk_wiz_0),
      // Input clock control
     .CLKFBIN             (clkfbout_buf_clk_wiz_0),
     .CLKIN1              (clk_in1_clk_wiz_0),
@@ -238,6 +242,10 @@ wire clk_in2_clk_wiz_0;
   BUFG clkout6_buf
    (.O   (clk_passthrough),
     .I   (clk_passthrough_clk_wiz_0));
+
+  BUFG clkout7_buf
+   (.O   (clk_jfa),
+    .I   (clk_jfa_clk_wiz_0));
 
 
 
