@@ -4,12 +4,12 @@
 `default_nettype none
 
 module sonify_cost (
-    input  logic [23:0] src_rgb_i,
-    input  logic [8:0]  src_x_i,
-    input  logic [7:0]  src_y_i,
-    input  logic [23:0] dst_rgb_i,
-    input  logic [8:0]  dst_x_i,
-    input  logic [7:0]  dst_y_i,
+    input  wire  [23:0] src_rgb_i,
+    input  wire  [8:0]  src_x_i,
+    input  wire  [7:0]  src_y_i,
+    input  wire  [23:0] dst_rgb_i,
+    input  wire  [8:0]  dst_x_i,
+    input  wire  [7:0]  dst_y_i,
     output logic [18:0] cost_o
 );
     logic [17:0] rgb_cost;

@@ -7,26 +7,26 @@
 module sonify_mem_adapter
     import definitions::*;
 (
-    input  logic         clk_i,
-    input  logic         rst_i,
-    input  logic [23:0]  target_addr_i,
-    input  logic         req_valid_i,
+    input  wire          clk_i,
+    input  wire          rst_i,
+    input  wire  [23:0]  target_addr_i,
+    input  wire          req_valid_i,
     output logic         req_ready_o,
-    input  logic         write_i,
-    input  logic [1:0]   kind_i,
-    input  logic [15:0]  index_i,
-    input  logic [23:0]  wdata_i,
+    input  wire          write_i,
+    input  wire  [1:0]   kind_i,
+    input  wire  [15:0]  index_i,
+    input  wire  [23:0]  wdata_i,
     output logic         rsp_valid_o,
-    input  logic         rsp_ready_i,
+    input  wire          rsp_ready_i,
     output logic [23:0]  rdata_o,
     output logic         memreq_en_o,
     output logic         memreq_we_o,
     output logic [23:0]  memreq_addr_o,
     output logic [127:0] memreq_din_o,
     output logic [15:0]  memreq_sel_o,
-    input  logic         memreq_busy_i,
-    input  logic         memreq_ack_i,
-    input  logic [127:0] memreq_dout_i
+    input  wire          memreq_busy_i,
+    input  wire          memreq_ack_i,
+    input  wire  [127:0] memreq_dout_i
 );
     localparam logic [1:0] MEM_PERM   = 0;
     localparam logic [1:0] MEM_SOURCE = 1;

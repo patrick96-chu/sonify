@@ -4,15 +4,15 @@
 `default_nettype none
 
 module sonify_hungarian_batch (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        valid_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         valid_i,
     output logic        ready_o,
-    input  logic [15:0] src_id_i,
-    input  logic [23:0] src_rgb_i,
-    input  logic [15:0] dst_id_i,
-    input  logic [23:0] dst_rgb_i,
-    input  logic        ready_i,
+    input  wire  [15:0] src_id_i,
+    input  wire  [23:0] src_rgb_i,
+    input  wire  [15:0] dst_id_i,
+    input  wire  [23:0] dst_rgb_i,
+    input  wire         ready_i,
     output logic        valid_o,
     output logic [15:0] src_id_o,
     output logic [15:0] dst_id_o,

@@ -34,11 +34,11 @@ module jfa_top
     input   wire        miss_data_v_i,
     input   wire [54:0] miss_data_i,
 
-    input  logic        seed_word_empty_i,
+    input  wire         seed_word_empty_i,
     output logic        seed_word_v_o,
     output logic[127:0] seed_word_o,
 
-    input  logic        rgb_word_empty_i,
+    input  wire         rgb_word_empty_i,
     output logic        rgb_word_v_o,
     output logic[127:0] rgb_word_o,
 

@@ -4,9 +4,9 @@
 `default_nettype none
 
 module sonify_batch_sampler (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        ready_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         ready_i,
     output logic        valid_o,
     output logic [15:0] pixel_id_o,
     output logic        last_o

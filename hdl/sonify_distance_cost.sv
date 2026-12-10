@@ -4,10 +4,10 @@
 `default_nettype none
 
 module sonify_distance_cost (
-    input  logic [8:0]  src_x_i,
-    input  logic [7:0]  src_y_i,
-    input  logic [8:0]  dst_x_i,
-    input  logic [7:0]  dst_y_i,
+    input  wire  [8:0]  src_x_i,
+    input  wire  [7:0]  src_y_i,
+    input  wire  [8:0]  dst_x_i,
+    input  wire  [7:0]  dst_y_i,
     output logic [17:0] distance_sq_o
 );
     // valid image coordinates give a maximum squared distance of 133802

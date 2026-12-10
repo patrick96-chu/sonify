@@ -6,13 +6,13 @@
 module sonify #(
     parameter bit USE_HUNGARIAN = 0
 ) (
-    input  logic         clk_i,
-    input  logic         rst_i,
-    input  logic         valid_i,
+    input  wire          clk_i,
+    input  wire          rst_i,
+    input  wire          valid_i,
     output logic         ready_o,
-    input  logic [31:0]  iterations_i,
-    input  logic [23:0]  target_addr_i,
-    input  logic         ready_i,
+    input  wire  [31:0]  iterations_i,
+    input  wire  [23:0]  target_addr_i,
+    input  wire          ready_i,
     output logic         valid_o,
     output logic [31:0]  iterations_done_o,
     output logic [31:0]  swaps_o,
@@ -21,9 +21,9 @@ module sonify #(
     output logic [23:0]  memreq_addr_o,
     output logic [127:0] memreq_din_o,
     output logic [15:0]  memreq_sel_o,
-    input  logic         memreq_busy_i,
-    input  logic         memreq_ack_i,
-    input  logic [127:0] memreq_dout_i
+    input  wire          memreq_busy_i,
+    input  wire          memreq_ack_i,
+    input  wire  [127:0] memreq_dout_i
 );
     typedef enum logic [2:0] {IDLE, INIT_REQ, INIT_WAIT, RUN, RESULT} state_t;
     state_t        state_q;

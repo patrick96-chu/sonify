@@ -4,22 +4,22 @@
 `default_nettype none
 
 module sonify_hungarian_controller (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        valid_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         valid_i,
     output logic        ready_o,
-    input  logic        ready_i,
+    input  wire         ready_i,
     output logic        valid_o,
     // each read or write gets one response and only one request is outstanding
     output logic        mem_req_valid_o,
-    input  logic        mem_req_ready_i,
+    input  wire         mem_req_ready_i,
     output logic        mem_write_o,
     output logic [1:0]  mem_kind_o,
     output logic [15:0] mem_index_o,
     output logic [23:0] mem_wdata_o,
-    input  logic        mem_rsp_valid_i,
+    input  wire         mem_rsp_valid_i,
     output logic        mem_rsp_ready_o,
-    input  logic [23:0] mem_rdata_i
+    input  wire  [23:0] mem_rdata_i
 );
     localparam logic [1:0] MEM_PERM   = 0;
     localparam logic [1:0] MEM_SOURCE = 1;

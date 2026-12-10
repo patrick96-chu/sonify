@@ -4,19 +4,19 @@
 `default_nettype none
 
 module sonify_swap_evaluator (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        valid_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         valid_i,
     output logic        ready_o,
-    input  logic [15:0] id_a_i,
-    input  logic [15:0] id_b_i,
-    input  logic [15:0] id_pa_i,
-    input  logic [15:0] id_pb_i,
-    input  logic [23:0] rgb_a_i,
-    input  logic [23:0] rgb_b_i,
-    input  logic [23:0] rgb_pa_i,
-    input  logic [23:0] rgb_pb_i,
-    input  logic        ready_i,
+    input  wire  [15:0] id_a_i,
+    input  wire  [15:0] id_b_i,
+    input  wire  [15:0] id_pa_i,
+    input  wire  [15:0] id_pb_i,
+    input  wire  [23:0] rgb_a_i,
+    input  wire  [23:0] rgb_b_i,
+    input  wire  [23:0] rgb_pa_i,
+    input  wire  [23:0] rgb_pb_i,
+    input  wire         ready_i,
     output logic        valid_o,
     output logic        swap_o
 );

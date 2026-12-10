@@ -4,16 +4,16 @@
 `default_nettype none
 
 module sonify_hungarian (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        valid_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         valid_i,
     output logic        ready_o,
     output logic        rd_en_o,
     output logic [4:0]  rd_row_o,
     output logic [4:0]  rd_col_o,
-    input  logic        rd_valid_i,
-    input  logic [18:0] rd_cost_i,
-    input  logic        ready_i,
+    input  wire         rd_valid_i,
+    input  wire  [18:0] rd_cost_i,
+    input  wire         ready_i,
     output logic        valid_o,
     output logic [4:0]  row_o,
     output logic [4:0]  col_o,

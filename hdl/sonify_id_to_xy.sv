@@ -4,7 +4,7 @@
 `default_nettype none
 
 module sonify_id_to_xy (
-    input  logic [15:0] pixel_id_i,
+    input  wire  [15:0] pixel_id_i,
     output logic [8:0]  x_o,
     output logic [7:0]  y_o
 );
