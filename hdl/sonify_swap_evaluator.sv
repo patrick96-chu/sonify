@@ -26,6 +26,7 @@ module sonify_swap_evaluator (
         COST_B_PB,
         COST_A_PB,
         COST_B_PA,
+        DRAIN,
         RESULT
     } state_t;
     state_t        state_q;
@@ -36,8 +37,8 @@ module sonify_swap_evaluator (
     logic          use_b, use_pb;
     logic   [15:0] src_id, dst_id;
     logic   [23:0] src_rgb, dst_rgb;
-    logic   [8:0]  src_x, dst_x;
-    logic   [7:0]  src_y, dst_y;
+    logic          cost_valid, cost_request;
+    logic   [1:0]  reply_q;
     logic   [18:0] current_cost;
     assign use_b = (state_q == COST_B_PB) ||
                    (state_q == COST_B_PA);
@@ -48,26 +49,12 @@ module sonify_swap_evaluator (
     assign dst_id = use_pb ? id_pb_q : id_pa_q;
     assign dst_rgb = use_pb ? rgb_pb_q : rgb_pa_q;
 
-    sonify_id_to_xy src_decoder (
-        .pixel_id_i (src_id),
-        .x_o        (src_x),
-        .y_o        (src_y)
-    );
+    assign cost_request = !rst_i && state_q != IDLE && state_q != DRAIN && state_q != RESULT;
 
-    sonify_id_to_xy dst_decoder (
-        .pixel_id_i (dst_id),
-        .x_o        (dst_x),
-        .y_o        (dst_y)
-    );
-
-    sonify_cost cost_inst (
-        .src_rgb_i (src_rgb),
-        .src_x_i   (src_x),
-        .src_y_i   (src_y),
-        .dst_rgb_i (dst_rgb),
-        .dst_x_i   (dst_x),
-        .dst_y_i   (dst_y),
-        .cost_o    (current_cost)
+    sonify_cost_pipeline cost_inst (
+        .clk_i(clk_i), .rst_i(rst_i), .valid_i(cost_request),
+        .src_id_i(src_id), .dst_id_i(dst_id), .src_rgb_i(src_rgb), .dst_rgb_i(dst_rgb),
+        .valid_o(cost_valid), .cost_o(current_cost)
     );
 
     sonify_swap_decision decision_inst (
@@ -83,7 +70,20 @@ module sonify_swap_evaluator (
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
             state_q <= IDLE;
+            reply_q <= 0;
         end else begin
+            if (cost_valid) begin
+                case (reply_q)
+                    0: cost_a_pa_q <= current_cost;
+                    1: cost_b_pb_q <= current_cost;
+                    2: cost_a_pb_q <= current_cost;
+                    3: begin
+                        cost_b_pa_q <= current_cost;
+                        state_q <= RESULT;
+                    end
+                endcase
+                reply_q <= reply_q + 1;
+            end
             case (state_q)
                 IDLE: begin
                     if (valid_i && ready_o) begin
@@ -95,25 +95,15 @@ module sonify_swap_evaluator (
                         rgb_b_q <= rgb_b_i;
                         rgb_pa_q <= rgb_pa_i;
                         rgb_pb_q <= rgb_pb_i;
+                        reply_q <= 0;
                         state_q <= COST_A_PA;
                     end
                 end
-                COST_A_PA: begin
-                    cost_a_pa_q <= current_cost;
-                    state_q <= COST_B_PB;
-                end
-                COST_B_PB: begin
-                    cost_b_pb_q <= current_cost;
-                    state_q <= COST_A_PB;
-                end
-                COST_A_PB: begin
-                    cost_a_pb_q <= current_cost;
-                    state_q <= COST_B_PA;
-                end
-                COST_B_PA: begin
-                    cost_b_pa_q <= current_cost;
-                    state_q <= RESULT;
-                end
+                COST_A_PA: state_q <= COST_B_PB;
+                COST_B_PB: state_q <= COST_A_PB;
+                COST_A_PB: state_q <= COST_B_PA;
+                COST_B_PA: state_q <= DRAIN;
+                DRAIN: begin end
                 RESULT: begin
                     if (valid_o && ready_i) begin
                         state_q <= IDLE;
