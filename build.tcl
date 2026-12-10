@@ -63,7 +63,7 @@ report_timing -file $outputDir/post_synth_timing.rpt
 
 #run optimization
 opt_design
-place_design
+place_design -directive ExtraTimingOpt
 report_clock_utilization -file $outputDir/clock_util.rpt
 
 #get timing violations and run optimizations if needed
@@ -78,10 +78,14 @@ report_timing_summary -file $outputDir/post_place_timing_summary.rpt
 report_timing -file $outputDir/post_place_timing.rpt
 #Route design and generate bitstream
 route_design -directive Explore
+if {[get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]] < 0} {
+ phys_opt_design -directive AggressiveExplore
+}
 #write_checkpoint -force $outputDir/post_route.dcp
 report_route_status -file $outputDir/post_route_status.rpt
 report_timing_summary -file $outputDir/post_route_timing_summary.rpt
 report_timing -file $outputDir/post_route_timing.rpt
+report_timing -max_paths 100 -nworst 1 -sort_by group -slack_lesser_than 0 -file $outputDir/post_route_failing.rpt
 report_power -file $outputDir/post_route_power.rpt
 report_drc -file $outputDir/post_imp_drc.rpt
 #set_property SEVERITY {Warning} [get_drc_checks NSTD-1]

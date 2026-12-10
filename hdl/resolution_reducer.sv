@@ -21,7 +21,7 @@ module resolution_reducer #(parameter HRES=1280, parameter VRES=720, parameter S
     logic fifo_busy, fifo_rd_en, fifo_wr_en, frame_start;
     assign frame_start = data_v_i && h_count_i == 0 && v_count_i == 0;
     logic [3 * SUM_W - 1:0] fifo_din, fifo_dout;
-    xpm_fifo_sync_wrapper #(.DEPTH(DEPTH), .WIDTH(3 * SUM_W)) sums (
+    xpm_fifo_sync_wrapper #(.FIFO_MEMORY_TYPE("distributed"), .DEPTH(DEPTH), .WIDTH(3 * SUM_W)) sums (
         .clk_i(clk),
         .rst_i(rst || frame_start),
         .rst_busy_o(fifo_busy),
