@@ -66,6 +66,7 @@ module uart_image_input #(
     logic [31:0] crc, rx_crc;
     // write:
     logic [8:0] count;
+    logic loaded;
     always_ff @(posedge clk) begin
         tx_start <= 0;
         image_done <= 0;
@@ -123,11 +124,16 @@ module uart_image_input #(
                 CHECK: begin
                     count <= pix_idx;
                     pix_idx <= 0;
+                    loaded <= 0;
                     if (~crc == rx_crc && length_ok && rgb_idx == 0
                             && (packet_num << 8) + pix_idx <= NUM_PIXELS) state <= WRITE;
                     else state <= SEND_NAK;
                 end
-                WRITE: if (!full) begin
+                WRITE: if (!loaded) begin
+                    d_in <= {16'(packet_num << 8) + 16'(pix_idx), pixels[pix_idx[7:0]]};
+                    loaded <= 1;
+                end else if (!full) begin
+                    loaded <= 0;
                     pix_idx <= pix_idx + 1;
                     if (pix_idx == count - 1) begin
                         if ((packet_num << 8) + count == NUM_PIXELS) image_done <= 1;
@@ -148,6 +154,5 @@ module uart_image_input #(
             endcase
         end
     end
-    assign wr_en = (state == WRITE) && !full;
-    assign d_in  = {16'(packet_num << 8) + 16'(pix_idx), pixels[pix_idx[7:0]]};
+    assign wr_en = (state == WRITE) && loaded && !full;
 endmodule
