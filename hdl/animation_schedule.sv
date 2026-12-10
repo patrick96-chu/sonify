@@ -361,7 +361,7 @@ module animation_schedule
                         sddata_r_data_wr_en_o = 1'b1;
                     end
 
-                    if ((burst_recv_cnt_q == burst_send_cnt_q) && (burst_recv_cnt_q == BRST_CNT_WIDTH'(SDDATA_R_WORD_MAX - 1) || sddata_r_req_empty_i)) begin
+                    if ((burst_recv_cnt_q == burst_send_cnt_q) && (burst_recv_cnt_q == BRST_CNT_WIDTH'(SDDATA_R_WORD_MAX) || sddata_r_req_empty_i)) begin
                         busy_d = '0;
                     end
                 end
