@@ -237,7 +237,13 @@ module jfa_top
     end
 
     logic prefetch_tile_a;
-    assign prefetch_tile_a = (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_idle[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
+    always_ff @(posedge clk_i) begin
+        if (rst_i) begin
+            prefetch_tile_a <= '0;
+        end else begin
+            prefetch_tile_a <= (jfa_state_q == IDLE) && (pf_state_q == PF_DONE) && table_idle[~active_table_q] && seed_word_empty_i && rgb_word_empty_i;
+        end
+    end
 
     logic doing_pass;
     logic error_underflow, error_input_size, error_inter_overflow;
@@ -287,7 +293,7 @@ module jfa_top
 
             PASS_4: begin
                 error_underflow = (orig_cnt_q > '0) && input_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !input_empty && !input_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && !input_empty && !input_rst_busy;
                 lookup_seed = input_dout;
 
                 if (lookup_seed_v_d) begin
@@ -315,7 +321,7 @@ module jfa_top
 
             PASS_2: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && !inter_empty && !inter_rst_busy;
                 lookup_seed = inter_dout;
 
                 if (lookup_seed_v_d) begin
@@ -342,7 +348,7 @@ module jfa_top
 
             PASS_1: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && !inter_empty && !inter_rst_busy;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d = orig_cnt_q - CELL_CNT_WIDTH'(1);
@@ -363,7 +369,7 @@ module jfa_top
 
             RGB: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
-                lookup_seed_v_d = (orig_cnt_q > '0) && table_idle[active_table_q] && !inter_empty && !inter_rst_busy;
+                lookup_seed_v_d = (orig_cnt_q > '0) && !inter_empty && !inter_rst_busy;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d = orig_cnt_q - CELL_CNT_WIDTH'(1);
