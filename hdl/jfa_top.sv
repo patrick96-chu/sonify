@@ -146,7 +146,7 @@ module jfa_top
     logic  [1:0] miss_req_v;
     logic [15:0] miss_seed [1:0];
     logic  [1:0] miss_data_r;
-    logic [15:0] lookup_seed;
+    logic [15:0] lookup_seed_q2, lookup_seed_d2;
     logic [71:0] lookup_cand [1:0], lookup_data;
     logic  [1:0] overflow;
     logic  [1:0] table_error;
@@ -180,8 +180,8 @@ module jfa_top
                 .miss_data_seed_i (miss_data_seed_i),
                 .miss_data_i      (miss_data_i),
 
-                .lookup_seed_v_i  (lookup_seed_v_q && is_active),
-                .lookup_seed_i    (lookup_seed),
+                .lookup_seed_v_i  (lookup_seed_v_q2 && is_active),
+                .lookup_seed_i    (lookup_seed_q2),
                 .lookup_data_o    (lookup_cand[t]),
 
                 .overflow_o       (overflow[t]),
@@ -216,7 +216,8 @@ module jfa_top
             orig_cnt_q <= '0;
             dest_cnt_q <= '0;
 
-            lookup_seed_v_q <= '0;
+            lookup_seed_v_q  <= '0;
+            lookup_seed_v_q2 <= '0;
         end else begin
             jfa_state_q <= jfa_state_d;
 
@@ -225,7 +226,8 @@ module jfa_top
             orig_cnt_q <= orig_cnt_d;
             dest_cnt_q <= dest_cnt_d;
 
-            lookup_seed_v_q <= lookup_seed_v_d;
+            lookup_seed_v_q  <= lookup_seed_v_d;
+            lookup_seed_v_q2 <= lookup_seed_v_q;
 
             if (new_tile_a) begin
                 // q for tile currently prefetching seed/data
@@ -235,6 +237,8 @@ module jfa_top
             offset_x_q2 <= offset_x_d2;
             offset_y_q2 <= offset_y_d2;
         end
+
+        lookup_seed_q2 <= lookup_seed_d2;
     end
 
     logic prefetch_tile_a;
@@ -269,7 +273,7 @@ module jfa_top
         offset_y_d2     = offset_y_q2;
 
         lookup_seed_v_d = '0;
-        lookup_seed     = inter_dout;
+        lookup_seed_d2   = inter_dout;
         input_rd_en     = '0;
         inter_rd_en     = '0;
 
@@ -295,7 +299,7 @@ module jfa_top
             PASS_4: begin
                 error_underflow = (orig_cnt_q > '0) && input_empty;
                 lookup_seed_v_d = (orig_cnt_q > '0) && !input_empty && !input_rst_busy;
-                lookup_seed = input_dout;
+                lookup_seed_d2 = input_dout;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d  = orig_cnt_q - CELL_CNT_WIDTH'(1);
@@ -323,7 +327,7 @@ module jfa_top
             PASS_2: begin
                 error_underflow = (orig_cnt_q > '0) && inter_empty;
                 lookup_seed_v_d = (orig_cnt_q > '0) && !inter_empty && !inter_rst_busy;
-                lookup_seed = inter_dout;
+                lookup_seed_d2 = inter_dout;
 
                 if (lookup_seed_v_d) begin
                     orig_cnt_d = orig_cnt_q - CELL_CNT_WIDTH'(1);
@@ -377,7 +381,7 @@ module jfa_top
                     inter_rd_en = 1'b1;
                 end
 
-                if (lookup_seed_v_q5) begin
+                if (lookup_seed_v_q6) begin
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
@@ -394,15 +398,15 @@ module jfa_top
 
 
 
-    logic lookup_seed_v_d, lookup_seed_v_q, lookup_seed_v_q5;
+    logic lookup_seed_v_d, lookup_seed_v_q, lookup_seed_v_q2, lookup_seed_v_q6;
     pipeliner #(
         .WIDTH (1),
         .STAGES(4)
     ) lookup_seed_v_4 (
         .clk_i,
         .rst_i,
-        .data_d(lookup_seed_v_q),
-        .data_q(lookup_seed_v_q5)
+        .data_d(lookup_seed_v_q2),
+        .data_q(lookup_seed_v_q6)
     );
 
     logic                      new_pass;
@@ -423,7 +427,7 @@ module jfa_top
         .offset_x_i    (offset_x),
         .offset_y_i    (offset_y),
         .step_size_i   (step_size),
-        .seed_data_v_i (lookup_seed_v_q5 && doing_pass),
+        .seed_data_v_i (lookup_seed_v_q6 && doing_pass),
         .seed_data_i   (lookup_data[47:0]),
 
         .center_x_o    (center_x),
@@ -496,7 +500,7 @@ module jfa_top
         .clk_i,
         .rst_i,
 
-        .rgb_v_i (lookup_seed_v_q5 && jfa_state_q == RGB),
+        .rgb_v_i (lookup_seed_v_q6 && jfa_state_q == RGB),
         .rgb_i   (lookup_data[71:48]),
 
         .word_v_o(rgb_word_v_o),
