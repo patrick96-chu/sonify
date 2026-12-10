@@ -52,6 +52,8 @@ module uart_image_input #(
     // header:
     logic [15:0] packet_num;
     logic [15:0] length;
+    logic [15:0] last_byte;
+    logic length_ok;
     // data:
     logic [15:0] byte_idx;
     logic [1:0] hdr_idx;
@@ -91,6 +93,8 @@ module uart_image_input #(
                         length[15:8] <= rx_byte;
                     end else if (hdr_idx == 3) begin
                         length[7:0] <= rx_byte;
+                        last_byte <= {length[15:8], rx_byte} - 1;
+                        length_ok <= {length[15:8], rx_byte} != 0 && {length[15:8], rx_byte} <= 768;
                         if ({length[15:8], rx_byte} == 0) state <= CRC;
                         else state <= DATA;
                         byte_idx <= 0;
@@ -109,7 +113,7 @@ module uart_image_input #(
                         pixels[pix_idx[7:0]] <= {rg, rx_byte};
                         pix_idx <= pix_idx + 1;
                     end
-                    if (byte_idx == length - 1) state <= CRC;
+                    if (byte_idx == last_byte) state <= CRC;
                 end
                 CRC: if (rx_valid) begin
                     rx_crc <= {rx_crc[23:0], rx_byte};
@@ -119,7 +123,7 @@ module uart_image_input #(
                 CHECK: begin
                     count <= pix_idx;
                     pix_idx <= 0;
-                    if (~crc == rx_crc && length != 0 && length <= 768 && rgb_idx == 0
+                    if (~crc == rx_crc && length_ok && rgb_idx == 0
                             && (packet_num << 8) + pix_idx <= NUM_PIXELS) state <= WRITE;
                     else state <= SEND_NAK;
                 end
