@@ -370,7 +370,7 @@ module jfa_top
                     inter_rd_en = 1'b1;
                 end
 
-                if (lookup_seed_v_q3) begin
+                if (lookup_seed_v_q5) begin
                     dest_cnt_d = dest_cnt_q - CELL_CNT_WIDTH'(1);
 
                     if (dest_cnt_q == CELL_CNT_WIDTH'(1)) begin
@@ -387,15 +387,15 @@ module jfa_top
 
 
 
-    logic lookup_seed_v_d, lookup_seed_v_q, lookup_seed_v_q3;
+    logic lookup_seed_v_d, lookup_seed_v_q, lookup_seed_v_q5;
     pipeliner #(
         .WIDTH (1),
-        .STAGES(2)
-    ) lookup_seed_v_2 (
+        .STAGES(4)
+    ) lookup_seed_v_4 (
         .clk_i,
         .rst_i,
         .data_d(lookup_seed_v_q),
-        .data_q(lookup_seed_v_q3)
+        .data_q(lookup_seed_v_q5)
     );
 
     logic                      new_pass;
@@ -416,7 +416,7 @@ module jfa_top
         .offset_x_i    (offset_x),
         .offset_y_i    (offset_y),
         .step_size_i   (step_size),
-        .seed_data_v_i (lookup_seed_v_q3 && doing_pass),
+        .seed_data_v_i (lookup_seed_v_q5 && doing_pass),
         .seed_data_i   (lookup_data[47:0]),
 
         .center_x_o    (center_x),
@@ -489,7 +489,7 @@ module jfa_top
         .clk_i,
         .rst_i,
 
-        .rgb_v_i (lookup_seed_v_q3 && jfa_state_q == RGB),
+        .rgb_v_i (lookup_seed_v_q5 && jfa_state_q == RGB),
         .rgb_i   (lookup_data[71:48]),
 
         .word_v_o(rgb_word_v_o),

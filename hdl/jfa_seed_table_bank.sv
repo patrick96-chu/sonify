@@ -3,7 +3,7 @@
 Single bank mapping seedID[15:0] to {RGB[71:48], valid[47], Y[46:32], X[31:16], seedID[15:0]}.
 Inter-bank comparison done in jfa_seed_table (top)
 Resets upon new tile.
-Lookup guaranteed 1 cycle latency. Invalid dout on missing seed.
+Lookup guaranteed 2 cycle latency. Invalid dout on missing seed.
 */
 
 `timescale 1ns / 1ps
@@ -36,12 +36,14 @@ module jfa_seed_table_bank #(
     logic                mem_wea;
     logic         [71:0] mem_dina;
     logic         [71:0] mem [SETS-1:0];
+    logic         [71:0] doutb_q;
     always_ff @(posedge clk_i) begin
         if (mem_wea) begin
             mem[mem_addra] <= mem_dina;
         end
 
-        doutb_o <= mem[hash_addrb];
+        doutb_q <= mem[hash_addrb];
+        doutb_o <= doutb_q;
     end
 
     always_ff @(posedge clk_i) begin

@@ -2,10 +2,11 @@
 
 Chooses closest seed out of 9 candidates.
 Stage 1: sub
-Stage 2: square
-Stage 3: add
-Stage 4: compare and select blocks of 3
-Stage 5: compare and select across blocks
+Stage 2: pre-DSP input reg
+Stage 3: square
+Stage 4: add
+Stage 5: compare and select blocks of 3
+Stage 6: compare and select across blocks
 */
 
 `timescale 1ns / 1ps
@@ -27,7 +28,7 @@ module jfa_comparison #(
 
     pipeliner #(
         .WIDTH(1),
-        .STAGES(5)
+        .STAGES(6)
     ) valid_pipe (
         .clk_i,
         .rst_i('0),
@@ -35,15 +36,15 @@ module jfa_comparison #(
         .data_q(best_seed_v_o)
     );
 
-    // stage 1-3: distance calculation
+    // stage 1-4: distance calculation
     logic [33:0] distances_q [8:0];
     logic [15:0] seeds_q [8:0];
 
     genvar c;
     generate
         for (c = 0; c < 9; c++) begin
-            logic signed [16:0] dx_q;
-            logic signed [15:0] dy_q;
+            logic signed [16:0] dx_q, dx_q2;
+            logic signed [15:0] dy_q, dy_q2;
             (* use_dsp = "yes" *) logic [33:0] dx_sq_q;
             (* use_dsp = "yes" *) logic [31:0] dy_sq_q;
 
@@ -52,7 +53,7 @@ module jfa_comparison #(
 
             pipeliner #(
                 .WIDTH(17),
-                .STAGES(2)
+                .STAGES(3)
             ) seed_pipe (
                 .clk_i,
                 .rst_i(1'b0),
@@ -64,8 +65,11 @@ module jfa_comparison #(
                 dx_q <= $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16+:16]});
                 dy_q <= $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32+:15]});
 
-                dx_sq_q <= dx_q * dx_q;
-                dy_sq_q <= dy_q * dy_q;
+                dx_q2 <= dx_q;
+                dy_q2 <= dy_q;
+
+                dx_sq_q <= dx_q2 * dx_q2;
+                dy_sq_q <= dy_q2 * dy_q2;
 
                 distances_q[c] <= seed_valid_q ? dx_sq_q + {2'b0, dy_sq_q} : '1;
                 seeds_q[c] <= seed_q;
@@ -73,7 +77,7 @@ module jfa_comparison #(
         end
     endgenerate
 
-    // stage 4: selection among blocks of 3
+    // stage 5: selection among blocks of 3
     logic [15:0] block_best_seed_q [2:0], block_best_seed_d [2:0];
     logic [33:0] block_best_dist_q [2:0], block_best_dist_d [2:0];
     always_comb begin
@@ -91,7 +95,7 @@ module jfa_comparison #(
         end
     end
 
-    // stage 5: selection global
+    // stage 6: selection global
     logic [15:0] best_seed_d;
     always_comb begin
         if (block_best_dist_q[0] <= block_best_dist_q[1] && block_best_dist_q[0] <= block_best_dist_q[2]) begin

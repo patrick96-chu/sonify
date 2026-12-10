@@ -7,3 +7,4 @@ sim/sim_build
 .Xil
 vivado*
 obj
+clockInfo.txt

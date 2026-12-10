@@ -12,7 +12,9 @@ Always read latency 1, equal WR-RD widths.
 `default_nettype none
 
 module xpm_fifo_sync_wrapper #(
+    /* verilator lint_off UNUSEDPARAM */
     FIFO_MEMORY_TYPE = "block",
+    /* verilator lint_on UNUSEDPARAM */
 
     DEPTH   = 4096,
     WIDTH   = 16
