@@ -81,6 +81,7 @@ module jfa_seed_table #(
         .clk_i,
         .rst_i,
         .addr_i (cam_addr),
+        .write_addr_i(miss_addr_q),
         .wen_i  (cam_wen),
         .din_i  (fill_data_q),
         .dout_o (cam_dout),

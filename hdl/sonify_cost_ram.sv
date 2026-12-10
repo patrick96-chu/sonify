@@ -4,15 +4,15 @@
 `default_nettype none
 
 module sonify_cost_ram (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        wr_en_i,
-    input  logic [4:0]  wr_row_i,
-    input  logic [4:0]  wr_col_i,
-    input  logic [18:0] wr_cost_i,
-    input  logic        rd_en_i,
-    input  logic [4:0]  rd_row_i,
-    input  logic [4:0]  rd_col_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         wr_en_i,
+    input  wire  [4:0]  wr_row_i,
+    input  wire  [4:0]  wr_col_i,
+    input  wire  [18:0] wr_cost_i,
+    input  wire         rd_en_i,
+    input  wire  [4:0]  rd_row_i,
+    input  wire  [4:0]  rd_col_i,
     output logic        rd_valid_o,
     output logic [18:0] rd_cost_o
 );

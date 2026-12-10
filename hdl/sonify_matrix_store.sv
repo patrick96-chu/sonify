@@ -4,19 +4,19 @@
 `default_nettype none
 
 module sonify_matrix_store (
-    input  logic        clk_i,
-    input  logic        rst_i,
-    input  logic        valid_i,
+    input  wire         clk_i,
+    input  wire         rst_i,
+    input  wire         valid_i,
     output logic        ready_o,
-    input  logic [15:0] src_id_i,
-    input  logic [23:0] src_rgb_i,
-    input  logic [15:0] dst_id_i,
-    input  logic [23:0] dst_rgb_i,
+    input  wire  [15:0] src_id_i,
+    input  wire  [23:0] src_rgb_i,
+    input  wire  [15:0] dst_id_i,
+    input  wire  [23:0] dst_rgb_i,
     output logic        matrix_valid_o,
-    input  logic        release_i,
-    input  logic        rd_en_i,
-    input  logic [4:0]  rd_row_i,
-    input  logic [4:0]  rd_col_i,
+    input  wire         release_i,
+    input  wire         rd_en_i,
+    input  wire  [4:0]  rd_row_i,
+    input  wire  [4:0]  rd_col_i,
     output logic        rd_valid_o,
     output logic [18:0] rd_cost_o
 );

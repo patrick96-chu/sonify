@@ -4,8 +4,8 @@
 `default_nettype none
 
 module sonify_rgb_cost (
-    input  logic [23:0] src_rgb_i,
-    input  logic [23:0] dst_rgb_i,
+    input  wire  [23:0] src_rgb_i,
+    input  wire  [23:0] dst_rgb_i,
     output logic [17:0] cost_o
 );
     // rgb differences need a sign bit and the total is at most 195075
