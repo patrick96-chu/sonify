@@ -525,7 +525,7 @@ module top_level
     assign start_sonify = (source_done || (btn2_buf[1] && !btn2_buf[2])) && ddr3_calib_complete;
 
     sonify #(
-        .USE_HUNGARIAN(0)
+        .USE_HUNGARIAN(1)
     ) sonify_inst (
         .clk_i(clk_controller),
         .rst_i(sys_rst_controller),

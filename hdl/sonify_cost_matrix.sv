@@ -30,37 +30,37 @@ module sonify_cost_matrix (
     logic   [23:0] src_rgbs_q [0:31];
     logic   [15:0] dst_ids_q  [0:31];
     logic   [23:0] dst_rgbs_q [0:31];
-    logic   [8:0]  src_x, dst_x;
-    logic   [7:0]  src_y, dst_y;
+    localparam int COST_STAGES = 4;
+    logic          emit_done_q;
+    logic   [4:0]  row_pipe_q [COST_STAGES];
+    logic   [4:0]  col_pipe_q [COST_STAGES];
     assign ready_o = !rst_i && (state_q == LOAD_BATCH);
-    assign valid_o = !rst_i && (state_q == EMIT_COSTS);
-    assign row_o = row_q;
-    assign col_o = col_q;
+    assign row_o = row_pipe_q[COST_STAGES-1];
+    assign col_o = col_pipe_q[COST_STAGES-1];
     assign last_o = valid_o &&
-                    (row_q == 31) &&
-                    (col_q == 31);
+                    (row_o == 31) &&
+                    (col_o == 31);
 
-    sonify_id_to_xy src_decoder (
-        .pixel_id_i (src_ids_q[row_q]),
-        .x_o        (src_x),
-        .y_o        (src_y)
-    );
-
-    sonify_id_to_xy dst_decoder (
-        .pixel_id_i (dst_ids_q[col_q]),
-        .x_o        (dst_x),
-        .y_o        (dst_y)
-    );
-
-    sonify_cost cost_inst (
+    sonify_cost_pipeline cost_inst (
+        .clk_i     (clk_i),
+        .rst_i     (rst_i),
+        .valid_i   ((state_q == EMIT_COSTS) && !emit_done_q),
+        .src_id_i  (src_ids_q[row_q]),
+        .dst_id_i  (dst_ids_q[col_q]),
         .src_rgb_i (src_rgbs_q[row_q]),
-        .src_x_i   (src_x),
-        .src_y_i   (src_y),
         .dst_rgb_i (dst_rgbs_q[col_q]),
-        .dst_x_i   (dst_x),
-        .dst_y_i   (dst_y),
+        .valid_o   (valid_o),
         .cost_o    (cost_o)
     );
+
+    always_ff @(posedge clk_i) begin
+        row_pipe_q[0] <= row_q;
+        col_pipe_q[0] <= col_q;
+        for (int i = 1; i < COST_STAGES; i++) begin
+            row_pipe_q[i] <= row_pipe_q[i - 1];
+            col_pipe_q[i] <= col_pipe_q[i - 1];
+        end
+    end
 
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
@@ -68,6 +68,7 @@ module sonify_cost_matrix (
             load_index_q <= 0;
             row_q <= 0;
             col_q <= 0;
+            emit_done_q <= 0;
         end else begin
             case (state_q)
                 LOAD_BATCH: begin
@@ -79,6 +80,7 @@ module sonify_cost_matrix (
                         if (load_index_q == 31) begin
                             row_q <= 0;
                             col_q <= 0;
+                            emit_done_q <= 0;
                             state_q <= EMIT_COSTS;
                         end else begin
                             load_index_q <= load_index_q + 1;
@@ -86,11 +88,14 @@ module sonify_cost_matrix (
                     end
                 end
                 EMIT_COSTS: begin
-                    if (valid_o && ready_i) begin
+                    if (last_o) begin
+                        load_index_q <= 0;
+                        state_q <= LOAD_BATCH;
+                    end
+                    if (!emit_done_q) begin
                         if (col_q == 31) begin
                             if (row_q == 31) begin
-                                load_index_q <= 0;
-                                state_q <= LOAD_BATCH;
+                                emit_done_q <= 1;
                             end else begin
                                 row_q <= row_q + 1;
                                 col_q <= 0;
