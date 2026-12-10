@@ -21,68 +21,74 @@ module jfa_comparison #(
     output logic           [15:0] best_seed_o
 
 );
-
-    logic candidates_v_q, candidates_v_q2;
-
+    logic [6:0] valid_q;
     // stage 1: distance calculation
     logic [33:0] distances_q [8:0];
     logic [15:0] seeds_q [8:0];
 
-    genvar c;
-    generate
-        for (c = 0; c < 9; c++) begin
-            logic signed [16:0] dx;
-            logic signed [15:0] dy;
+    always_ff @(posedge clk_i) begin
+        valid_q <= {valid_q[5:0], candidates_v_i};
+    end
+    assign best_seed_v_o = valid_q[6];
+    assign best_seed_o = selection[3].seed_q[0];
 
-            assign dx = $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16 +: 16]});
-            assign dy = $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32 +: 15]});
+    for (genvar c = 0; c < 9; c++) begin : distance
+        logic signed [16:0] dx_q;
+        logic signed [15:0] dy_q;
+        (* use_dsp = "yes" *) logic [33:0] dx_sq_q;
+        (* use_dsp = "yes" *) logic [31:0] dy_sq_q;
+        logic [15:0] seed_q, seed_q2;
+        logic seed_valid_q, seed_valid_q2;
 
-            always_ff @(posedge clk_i) begin
-                distances_q[c]  <= candidates_i[c][47] ? (dx * dx + dy * dy) : 34'(-1); // TODO: may truncate lower bits if this ends up being too expensive
-                seeds_q[c]      <= candidates_i[c][0 +: 16];
+        always_ff @(posedge clk_i) begin
+            dx_q <= $signed({center_x_i, 5'b0}) - $signed({1'b0, candidates_i[c][16+:16]});
+            dy_q <= $signed({center_y_i, 5'b0}) - $signed({1'b0, candidates_i[c][32+:15]});
+            seed_q <= candidates_i[c][15:0];
+            seed_valid_q <= candidates_i[c][47];
+            dx_sq_q <= dx_q * dx_q;
+            dy_sq_q <= dy_q * dy_q;
+            seed_q2 <= seed_q;
+            seed_valid_q2 <= seed_valid_q;
+            distances_q[c] <= seed_valid_q2 ? dx_sq_q + {2'b0, dy_sq_q} : '1;
+            seeds_q[c] <= seed_q2;
+        end
+    end
+
+    for (genvar level = 0; level < 4; level++) begin : selection
+        localparam INPUTS = (9+(1<<level)-1)>>level;
+        localparam OUTPUTS = (INPUTS+1)/2;
+        logic [33:0] dist_in [INPUTS-1:0];
+        logic [15:0] seed_in [INPUTS-1:0];
+        logic [33:0] dist_q [OUTPUTS-1:0];
+        logic [15:0] seed_q [OUTPUTS-1:0];
+        for (genvar i = 0; i < INPUTS; i++) begin : inputs
+            if (level == 0) begin : first
+                assign dist_in[i] = distances_q[i];
+                assign seed_in[i] = seeds_q[i];
+            end else begin : later
+                assign dist_in[i] = selection[level-1].dist_q[i];
+                assign seed_in[i] = selection[level-1].seed_q[i];
             end
         end
-    endgenerate
-
-    // stage 2: selection among blocks of 3
-    logic [15:0] block_best_seed_q [2:0], block_best_seed_d [2:0];
-    logic [33:0] block_best_dist_q [2:0], block_best_dist_d [2:0];
-    always_comb begin
-        for (int b = 0; b < 3; b++) begin
-            block_best_seed_d[b] = seeds_q[3*b];
-            block_best_dist_d[b] = distances_q[3*b];
-
-            for (int i = 1; i < 3; i++) begin
-                if (distances_q[3*b+i] < block_best_dist_d[b]) begin
-                    block_best_dist_d[b] = distances_q[3*b+i];
-                    block_best_seed_d[b] = seeds_q[3*b+i];
+        for (genvar pair = 0; pair < OUTPUTS; pair++) begin : pairs
+            if (2*pair+1 < INPUTS) begin : compare
+                always_ff @(posedge clk_i) begin
+                    if (dist_in[2*pair+1] < dist_in[2*pair]) begin
+                        dist_q[pair] <= dist_in[2*pair+1];
+                        seed_q[pair] <= seed_in[2*pair+1];
+                    end else begin
+                        dist_q[pair] <= dist_in[2*pair];
+                        seed_q[pair] <= seed_in[2*pair];
+                    end
+                end
+            end else begin : carry
+                always_ff @(posedge clk_i) begin
+                    dist_q[pair] <= dist_in[2*pair];
+                    seed_q[pair] <= seed_in[2*pair];
                 end
             end
         end
     end
-
-    // stage 3: selection global
-    logic [15:0] best_seed_q, best_seed_d;
-    logic [33:0] best_dist_q, best_dist_d;
-    always_comb begin
-        best_seed_d = block_best_seed_q[0];
-        best_dist_d = block_best_dist_q[0];
-
-        for (int i = 1; i < 3; i++) begin
-            if (block_best_dist_q[i] < best_dist_d) begin
-                best_dist_d = block_best_dist_q[i];
-                best_seed_d = block_best_seed_q[i];
-            end
-        end
-    end
-
-    always_ff @(posedge clk_i) begin
-        block_best_seed_q <= block_best_seed_d;
-        block_best_dist_q <= block_best_dist_d;
-
-        candidates_v_q    <= candidates_v_i;
-        candidates_v_q2   <= candidates_v_q;
-        best_seed_v_o     <= candidates_v_q2;
-        best_seed_o       <= best_seed_d;
-    end
 endmodule
+
+`default_nettype wire

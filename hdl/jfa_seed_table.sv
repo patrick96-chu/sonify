@@ -74,6 +74,7 @@ module jfa_seed_table #(
         .clk_i,
         .rst_i,
         .addr_i (cam_addr),
+        .write_addr_i(miss_addr_q),
         .wen_i  (cam_wen),
         .din_i  (miss_data_i),
         .dout_o (cam_dout),
@@ -209,7 +210,6 @@ module jfa_seed_table #(
             addra    = miss_addr_q;
             wea      = miss_bank_q[WAYS-1:0];
 
-            cam_addr = miss_addr_q;
             cam_wen  = miss_bank_q[WAYS];
 
             // dina tied directly to miss_data_i
