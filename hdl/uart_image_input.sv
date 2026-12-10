@@ -91,7 +91,8 @@ module uart_image_input #(
                         length[15:8] <= rx_byte;
                     end else if (hdr_idx == 3) begin
                         length[7:0] <= rx_byte;
-                        state <= ({length[15:8], rx_byte} == 0) ? CRC : DATA;
+                        if ({length[15:8], rx_byte} == 0) state <= CRC;
+                        else state <= DATA;
                         byte_idx <= 0;
                         pix_idx <= 0;
                         rgb_idx <= 0;

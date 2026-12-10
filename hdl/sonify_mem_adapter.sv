@@ -48,13 +48,29 @@ module sonify_mem_adapter
     assign response_offset = pending_q ? offset_q : bit_offset;
     assign response_kind = pending_q ? kind_q : kind_i;
     assign response_write = pending_q ? write_q : write_i;
-    
+
     logic [32:0] q5_prod;
     logic [15:0] q5;
     logic [2:0]  r5;
+    logic [4:0]  dig_sum_lo, dig_sum_hi;
+    logic [5:0]  dig_sum;
     assign q5_prod = index_i * 17'd104858;
     assign q5 = q5_prod >> 19;
-    assign r5 = index_i - q5 * 5;
+    assign dig_sum_lo = {1'b0, index_i[3:0]} + {1'b0, index_i[7:4]};
+    assign dig_sum_hi = {1'b0, index_i[11:8]} + {1'b0, index_i[15:12]};
+    assign dig_sum = {1'b0, dig_sum_lo} + {1'b0, dig_sum_hi};
+
+    // %5
+    always_comb begin
+        case (dig_sum)
+            0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60: r5 = 0;
+            1, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 56: r5 = 1;
+            2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 52, 57: r5 = 2;
+            3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58: r5 = 3;
+            4, 9, 14, 19, 24, 29, 34, 39, 44, 49, 54, 59: r5 = 4;
+            default: r5 = 0;
+        endcase
+    end
 
     always_comb begin
         memreq_addr_o = 0;
@@ -75,7 +91,7 @@ module sonify_mem_adapter
             default: begin end
         endcase
         memreq_din_o = 0;
-        memreq_din_o[bit_offset +: 16] = wdata_i[15:0];
+        memreq_din_o[{index_i[2:0], 4'b0} +: 16] = wdata_i[15:0];
         memreq_sel_o = write_i ? (16'h0003 << {index_i[2:0], 1'b0}) : 16'hffff;
     end
 
