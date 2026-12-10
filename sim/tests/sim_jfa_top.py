@@ -4,6 +4,7 @@ import random
 import queue
 import sys
 import numpy as np
+from collections import deque
 from pathlib import Path
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge, FallingEdge, ReadOnly
@@ -17,21 +18,37 @@ from model.demo.jfa import tile_step
 log = logging.getLogger("output")
 log.setLevel("DEBUG")
 
+ACK_LATENCY = 10
 async def miss_lookup(dut, seed_data):
+    mem = deque()
+    cycle = 0
+
     while True:
         await FallingEdge(dut.clk_i)
-        dut.miss_data_v_i.value = 0
+
+        miss_req_r = random.random() < 0.8
+
+        miss_data_v = bool(mem) and mem[0][0] <= cycle
+        miss_data_seed = mem[0][1] if miss_data_v else 0
+        miss_data = seed_data[miss_data_seed] if miss_data_v else 0
+
+        dut.miss_req_r_i.value = int(miss_req_r)
+        dut.miss_data_v_i.value = int(miss_data_v)
+        dut.miss_data_seed_i.value = miss_data_seed
+        dut.miss_data_i.value = miss_data
 
         await ReadOnly()
 
-        if dut.miss_req_o.value:
-            miss_seed = int(dut.miss_seed_o.value)
+        miss_req_a = dut.miss_req_v_o.value and miss_req_r
+        miss_data_a = miss_data_v and dut.miss_data_r_o.value
 
-            for _ in range(random.randint(2, 6)):
-                await FallingEdge(dut.clk_i)
+        if miss_req_a:
+            mem.append((cycle + ACK_LATENCY, int(dut.miss_seed_o.value)))
 
-            dut.miss_data_i.value = seed_data[miss_seed]
-            dut.miss_data_v_i.value = 1
+        if miss_data_a:
+            mem.popleft()
+
+        cycle += 1
 
 async def seed_out_monitor(dut, expect, word_offset=0):
     # expect should be a 50x50 np.ndarray of seeds
