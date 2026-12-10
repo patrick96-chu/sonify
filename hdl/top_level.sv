@@ -10,6 +10,7 @@
 //   btn[0]  : reset
 //   btn[1]  : start animation
 //   btn[2]  : start sonify
+//   btn[3]  : camera capture
 //   sw[0]   : hold current frame
 //   sw[1]   : UART uploads to the target (1) or the source (0)
 //   sw[15:8]: sonify iterations = sw[15:8] * 65536
@@ -23,6 +24,9 @@
 //   led[6]  : target image loaded
 //   led[7]  : sonify running
 //   led[8]  : sonify done
+//   led[9]  : camera configured
+//   led[10] : camera capturing a frame
+//   led[11] : image load fifo overflow
 //   led[13] : first anim frame done, hdmi reading from dram
 //   led[14] : ddr3 calibration done
 //   led[15] : clocks locked
@@ -43,6 +47,14 @@ module top_level
         // uart (laptop)
         input wire          uart_rxd,
         output logic        uart_txd,
+        // camera
+        input wire [7:0]    camera_d, // 8 parallel data wires
+        output logic        cam_xclk, // XC driving camera
+        input wire          cam_h_sync, // camera h_sync wire
+        input wire          cam_v_sync, // camera v_sync wire
+        input wire          cam_pclk, // camera pixel clock
+        inout wire          i2c_scl, // i2c inout clock
+        inout wire          i2c_sda, // i2c inout data
         // hdmi
         output logic [2:0]  hdmi_tx_p, //hdmi output signals (positives) (blue, green, red)
         output logic [2:0]  hdmi_tx_n, //hdmi output signals (negatives) (blue, green, red)
@@ -81,13 +93,14 @@ module top_level
     logic clk_ddr3;
     logic clk_ddr3_90;
     logic clk_camera;
+    logic clk_xc;
     logic clk_100_passthrough;
     logic lab06_clk_locked;
     lab06_clk_wiz lcw(
         .reset(btn[0]),
         .clk_in1(clk_100mhz),
         .clk_camera(clk_camera),
-        .clk_xc(),
+        .clk_xc(clk_xc),
         .clk_passthrough(clk_100_passthrough),
         .clk_controller(clk_controller),
         .clk_ddr3(clk_ddr3),
@@ -151,8 +164,8 @@ module top_level
     assign animation_display_input = sw0_buf[1];
 
     // dram
-    // client 0: animation_top
-    // client 1: image loader
+    // client 0: image loader
+    // client 1: animation_top
     // client 2: sonify
     localparam int CLIENTS = 3;
     logic [CLIENTS - 1:0] memreq_en;
@@ -294,6 +307,149 @@ module top_level
         .image_done()
     );
 
+    // camera:
+    assign cam_xclk = clk_xc;
+    logic [7:0] camera_d_buf [1:0];
+    logic [1:0] cam_h_sync_buf;
+    logic [1:0] cam_v_sync_buf;
+    logic [1:0] cam_pclk_buf;
+    logic [2:0] btn3_buf;
+    always_ff @(posedge clk_camera) begin
+        camera_d_buf[1] <= camera_d;
+        camera_d_buf[0] <= camera_d_buf[1];
+        cam_h_sync_buf <= {cam_h_sync, cam_h_sync_buf[1]};
+        cam_v_sync_buf <= {cam_v_sync, cam_v_sync_buf[1]};
+        cam_pclk_buf <= {cam_pclk, cam_pclk_buf[1]};
+        btn3_buf <= {btn3_buf[1:0], btn[3]};
+    end
+
+    logic [10:0] camera_h_count;
+    logic [9:0] camera_v_count;
+    logic [15:0] camera_pixel;
+    logic camera_valid;
+
+    pixel_reconstruct reconstruct (
+        .clk(clk_camera),
+        .rst(sys_rst_camera),
+        .camera_pclk(cam_pclk_buf[0]),
+        .camera_h_sync(cam_h_sync_buf[0]),
+        .camera_v_sync(cam_v_sync_buf[0]),
+        .camera_data(camera_d_buf[0]),
+        .pixel_valid(camera_valid),
+        .pixel_h_count(camera_h_count),
+        .pixel_v_count(camera_v_count),
+        .pixel_data(camera_pixel)
+    );
+
+    // rgb565 -> rgb888
+    logic [7:0] camera_rgb [3];
+    assign camera_rgb[2] = {camera_pixel[15:11], camera_pixel[15:13]};
+    assign camera_rgb[1] = {camera_pixel[10:5], camera_pixel[10:9]};
+    assign camera_rgb[0] = {camera_pixel[4:0], camera_pixel[4:2]};
+
+    logic [10:0] reduced_h_count;
+    logic [9:0] reduced_v_count;
+    logic [7:0] reduced_rgb [3];
+    logic reduced_valid;
+
+    resolution_reducer reducer (
+        .clk(clk_camera),
+        .rst(sys_rst_camera),
+        .h_count_i(camera_h_count),
+        .v_count_i(camera_v_count),
+        .data_i(camera_rgb),
+        .data_v_i(camera_valid),
+        .h_count_o(reduced_h_count),
+        .v_count_o(reduced_v_count),
+        .data_o(reduced_rgb),
+        .data_v_o(reduced_valid)
+    );
+
+    logic [39:0] camera_d_in;
+    logic camera_wr_en;
+    logic camera_capturing;
+
+    frame_capture capture (
+        .clk(clk_camera),
+        .rst(sys_rst_camera),
+        .capture(btn3_buf[1] && !btn3_buf[2]),
+        .h_count(reduced_h_count),
+        .v_count(reduced_v_count),
+        .data(reduced_rgb),
+        .data_v(reduced_valid),
+        .d_in(camera_d_in),
+        .wr_en(camera_wr_en),
+        .busy(camera_capturing),
+        .done()
+    );
+
+    // camera config, 1 s after reset (similar to lab 6)
+    logic [$clog2(200_000_000):0] config_count;
+    logic cr_init_valid, cr_init_ready, camera_configured;
+    always_ff @(posedge clk_camera) begin
+        if (sys_rst_camera) begin
+            config_count <= 0;
+            cr_init_valid <= 0;
+            camera_configured <= 0;
+        end else if (config_count < 200_000_000) begin
+            config_count <= config_count + 1;
+            cr_init_valid <= (config_count == 200_000_000 - 1);
+        end else if (cr_init_valid && cr_init_ready) begin
+            cr_init_valid <= 0;
+            camera_configured <= 1;
+        end
+    end
+
+    logic [23:0] registers_dout;
+    logic [7:0] registers_addr;
+
+    xilinx_single_port_ram_read_first #(
+        .RAM_WIDTH(24),
+        .RAM_DEPTH(256),
+        .RAM_PERFORMANCE("HIGH_PERFORMANCE"),
+        .INIT_FILE("rom_vflip.mem")
+    ) registers (
+        .addra(registers_addr),
+        .dina(24'b0),
+        .clka(clk_camera),
+        .wea(1'b0),
+        .ena(1'b1),
+        .rsta(sys_rst_camera),
+        .regcea(1'b1),
+        .douta(registers_dout)
+    );
+
+    logic con_scl_i, con_scl_o, con_scl_t;
+    logic con_sda_i, con_sda_o, con_sda_t;
+    IOBUF IOBUF_scl (.I(con_scl_o), .IO(i2c_scl), .O(con_scl_i), .T(con_scl_t));
+    IOBUF IOBUF_sda (.I(con_sda_o), .IO(i2c_sda), .O(con_sda_i), .T(con_sda_t));
+
+    camera_registers crw (
+        .clk_in(clk_camera),
+        .rst_in(sys_rst_camera),
+        .init_valid(cr_init_valid),
+        .init_ready(cr_init_ready),
+        .scl_i(con_scl_i),
+        .scl_o(con_scl_o),
+        .scl_t(con_scl_t),
+        .sda_i(con_sda_i),
+        .sda_o(con_sda_o),
+        .sda_t(con_sda_t),
+        .bram_dout(registers_dout),
+        .bram_addr(registers_addr)
+    );
+
+    // load fifo mux
+    logic        load_wr_en;
+    logic [40:0] load_din;
+    logic        load_overflow;
+    logic        load_overflowed;
+    assign load_wr_en = uart_wr_en || camera_wr_en;
+    assign load_din = {sw1_buf[1], camera_wr_en ? camera_d_in : uart_d_in};
+    always_ff @(posedge clk_camera) begin
+        load_overflowed <= sys_rst_camera ? 0 : (load_overflowed || load_overflow);
+    end
+
     logic        load_rd_en;
     logic [40:0] load_dout;
     logic        load_empty;
@@ -308,15 +464,15 @@ module top_level
         .wr_rst_busy_o(load_wr_rst_busy),
         .rd_clk_i(clk_controller),
         .rd_rst_busy_o(),
-        .wr_en_i(uart_wr_en),
-        .din_i({sw1_buf[1], uart_d_in}),
+        .wr_en_i(load_wr_en),
+        .din_i(load_din),
         .rd_en_i(load_rd_en),
         .dout_o(load_dout),
         .full_o(load_full),
         .empty_o(load_empty),
         .prog_full_o(),
         .prog_empty_o(),
-        .overflow_o(),
+        .overflow_o(load_overflow),
         .underflow_o()
     );
 
@@ -329,12 +485,12 @@ module top_level
         .d_out(load_dout[39:0]),
         .empty(load_empty),
         .rd_en(load_rd_en),
-        .memreq_en_o(memreq_en[1]),
-        .memreq_we_o(memreq_we[1]),
-        .memreq_addr_o(memreq_addr[1]),
-        .memreq_din_o(memreq_din[1]),
-        .memreq_sel_o(memreq_sel[1]),
-        .memreq_busy_i(memreq_busy[1])
+        .memreq_en_o(memreq_en[0]),
+        .memreq_we_o(memreq_we[0]),
+        .memreq_addr_o(memreq_addr[0]),
+        .memreq_din_o(memreq_din[0]),
+        .memreq_sel_o(memreq_sel[0]),
+        .memreq_busy_i(memreq_busy[0])
     );
 
     // image is loaded once last pixel goes to the arbiter
@@ -482,7 +638,10 @@ module top_level
     assign led[6] = target_loaded;
     assign led[7] = !sonify_ready && !sys_rst_controller;
     assign led[8] = sonify_finished;
-    assign led[12:9] = 0;
+    assign led[9] = camera_configured;
+    assign led[10] = camera_capturing;
+    assign led[11] = load_overflowed;
+    assign led[12] = 0;
     assign led[13] = display_valid;
     assign led[14] = ddr3_calib_complete;
     assign led[15] = lab06_clk_locked && clk_pixel_locked;
